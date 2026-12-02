@@ -279,7 +279,7 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
 
       <div class="card">
         <h3>Biggest opportunities for your design</h3>
-        <div class="note" style="margin:0 0 6px">Top 10 by fit × unmet need. Click a row for the full profile; ↓ downloads the column.</div>
+        <div class="note" style="margin:0 0 6px">Top 10 by fit score — how well each neighbourhood matches your design (0–100). Click a row for the full profile.</div>
         <ul class="targetlist" id="targets"></ul>
       </div>
     </aside>
@@ -813,15 +813,15 @@ function renderTargets(){
   const feats=DATA.hoods.features.map(f=>f.properties).filter(visible)
     .map(p=>({p,fit:optScore(p),size:unrostered(p)}))
     .map(x=>({...x,opp:Math.round(x.fit/100*x.size)}))   // opportunity = fit × un-rostered demand
-    .sort((a,b)=>b.opp-a.opp).slice(0,10);
+    .sort((a,b)=>b.fit-a.fit || b.opp-a.opp).slice(0,10);   // rank by fit score (tie-break on raw opportunity)
   const t=feats.map(({p,fit,size,opp},i)=>{
-    const bits=[`fit ${fit}`,`${fmtK(size)} un-rostered`];
+    const bits=[`${fmtK(size)} un-rostered`];
     if(p.est_orphaned_patients) bits.push(`${fmtK(p.est_orphaned_patients)} on a 65+ doc`);
     if(p.ed_rate!=null) bits.push(`${p.ed_rate}/1k ER`);
     return `<li data-code="${p.code}">
-      <div class="tgrow1"><span class="tgrank">${i+1}</span><span class="tgname">${p.name}</span><span class="tgfit num">${fmtK(opp)}</span></div>
+      <div class="tgrow1"><span class="tgrank">${i+1}</span><span class="tgname">${p.name}</span><span class="tgfit num">${fit}</span></div>
       <div class="tgsub">${bits.join(' · ')}</div></li>`;}).join('');
-  $('targets').innerHTML=`<li class="tghdr"><span>neighbourhood · the numbers behind it</span><span>opp.</span></li>`+t;
+  $('targets').innerHTML=`<li class="tghdr"><span>neighbourhood · the numbers behind it</span><span>score</span></li>`+t;
   $('targets').querySelectorAll('li[data-code]').forEach(li=>li.onclick=()=>{
     const l=findLayer(li.dataset.code); if(l) openDetail(l.feature.properties);   // no auto-zoom
   });
