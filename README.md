@@ -85,13 +85,30 @@ python pipeline/build.py           # compute scores -> web/data/*.json
 python pipeline/build_web.py       # -> web/index.html + web/standalone.html
 ```
 
-View it:
+View it locally:
 
 ```bash
 cd web && python -m http.server 8000   # then open http://localhost:8000
 ```
 
 …or just open **`web/standalone.html`** (all data embedded, no server needed).
+
+## Share it (external links)
+
+**Works right now, no setup** — a static CDN serves the self-contained build:
+
+```
+https://raw.githack.com/zohairmmadhani/toronto-market-mapper-/claude/nice-knuth-tip2fz/web/standalone.html
+```
+
+**GitHub Pages** (the clean URL) needs a one-time repo toggle:
+1. Repo **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+2. The included workflow (`.github/workflows/pages.yml`) then auto-deploys `web/` on
+   every push, publishing the full fetch-based app (map + `data/*.json`) at:
+   `https://zohairmmadhani.github.io/toronto-market-mapper-/`
+
+Until Pages is enabled, that workflow run shows red at the `configure-pages` step —
+that's the enablement, not a bug.
 
 ---
 
