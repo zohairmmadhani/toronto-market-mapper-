@@ -233,7 +233,10 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
 .ptile .pgov{margin-top:6px;color:var(--muted);font-size:11px;list-style:none;margin-left:-16px;padding-top:5px;border-top:1px dashed var(--line)}
 .ptile .pgov b{color:var(--ink)}
 .legkeys{display:flex;flex-direction:column;gap:3px;margin-top:7px;padding-top:6px;border-top:1px solid var(--line)}
-.legkeys .lk{display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--muted)}
+.legkeys .legkh{font-size:9.5px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);margin-bottom:1px}
+.legkeys .lk{display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--muted);cursor:pointer}
+.legkeys .lk input{margin:0;cursor:pointer;accent-color:var(--accent);width:12px;height:12px;flex:0 0 auto}
+.legkeys .lk:hover{color:var(--ink)}
 .legkeys .dot{width:9px;height:9px;border-radius:50%;flex:0 0 auto;box-shadow:0 0 0 1px rgba(0,0,0,.2)}
 .tgsel{outline:2px solid var(--accent);outline-offset:-2px}
 .dsec{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);margin:16px 0 7px;padding-bottom:4px;border-bottom:1px solid var(--line)}
@@ -346,9 +349,10 @@ header,.rail,.detail,.card,.mapctl{backdrop-filter:blur(16px) saturate(1.2);-web
         <div class="ends"><span>0</span><span>50</span><span>100</span></div>
         <div style="font-size:10px;color:var(--muted);margin-top:3px" id="legendFoot">percentile across 158 neighbourhoods</div>
         <div class="legkeys">
-          <span class="lk"><i class="dot" style="background:#37c2a6"></i>Govt-approved capitation sites</span>
-          <span class="lk"><i class="dot" style="background:#ff7a5c"></i>Hospitals</span>
-          <span class="lk"><i class="dot" style="background:#d07bff"></i>Women's-health clinics</span>
+          <div class="legkh">Show on map:</div>
+          <label class="lk" data-layer="team"><input type="checkbox" checked><i class="dot" style="background:#37c2a6"></i>Govt-approved capitation sites</label>
+          <label class="lk" data-layer="hosp"><input type="checkbox" checked><i class="dot" style="background:#ff7a5c"></i>Hospitals</label>
+          <label class="lk" data-layer="women"><input type="checkbox" checked><i class="dot" style="background:#d07bff"></i>Women's-health clinics</label>
         </div>
       </div>
       <div id="spin"><div class="sp"></div></div>
@@ -988,11 +992,12 @@ async function init(){
   const teamLayer=facLayer(facilities.facilities.filter(x=>KIND[x.kind]),
     {radius:5,color:'#37c2a6',weight:1.4,fillColor:'#37c2a6',fillOpacity:.6},'✚ Govt-approved capitation/team site: ');
   hospLayer.addTo(map); womenLayer.addTo(map); teamLayer.addTo(map);
-  L.control.layers(null,{
-    '✚ Govt-approved capitation sites (FHT/CHC/NP-led · managed entry)':teamLayer,
-    '🏥 Hospitals (competition / referral)':hospLayer,
-    "♀ Women's-health clinics":womenLayer
-  },{collapsed:false,position:'topright'}).addTo(map);
+  // the legend's pin rows double as layer toggles
+  const LAYERS={team:teamLayer,hosp:hospLayer,women:womenLayer};
+  document.querySelectorAll('.legkeys .lk').forEach(lab=>{
+    const key=lab.dataset.layer, cb=lab.querySelector('input');
+    cb.addEventListener('change',()=>{ if(cb.checked) LAYERS[key].addTo(map); else map.removeLayer(LAYERS[key]); });
+  });
   const rw=(document.getElementById('rail')||{}).offsetWidth||360;
   map.fitBounds(hoodLayer.getBounds(),{paddingTopLeft:[rw+20,24],paddingBottomRight:[24,24]});
   renderDesigner();
@@ -1014,6 +1019,7 @@ function dragLegend(){
   if(window.L&&L.DomEvent){L.DomEvent.disableClickPropagation(el);L.DomEvent.disableScrollPropagation(el);}
   let sx,sy,ox,oy,on=false;
   el.addEventListener('pointerdown',e=>{
+    if(e.target.closest('.legkeys')) return;   // let the layer toggles receive the click
     on=true; el.classList.add('dragging'); el.setPointerCapture(e.pointerId);
     const r=el.getBoundingClientRect(), pr=el.parentElement.getBoundingClientRect();
     ox=r.left-pr.left; oy=r.top-pr.top;
