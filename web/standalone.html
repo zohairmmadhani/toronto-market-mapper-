@@ -161,6 +161,11 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
 .intensity{margin-top:7px;font-size:11px;color:var(--muted);line-height:1.45;
   padding:7px 9px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
 .intensity b{color:var(--ink);font-weight:600}
+.caprow{margin-top:6px;font-size:11px;color:var(--muted);line-height:1.45}
+.caprow b{color:var(--ink);font-weight:600}
+.caphot{color:var(--warn);font-weight:600}
+.eq .note.bcap{display:block}.eq .note.bffs{display:none}
+.eq.ffs .note.bcap{display:none}.eq.ffs .note.bffs{display:block}
 .pos{color:var(--ok)}.neg{color:var(--crit)}
 .note{font-size:11px;color:var(--muted);margin-top:6px}
 .flagwarn{color:var(--warn);font-weight:600}
@@ -268,7 +273,6 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
         <h3>① Design your practice</h3>
         <label class="dlab2">Which opportunity do you want to serve?</label>
         <div id="whoChips" class="chips"></div>
-        <div class="note" style="margin:6px 0 0">Pick none for the whole market. Unmet need, attachment gap and ease of entry are always built in.</div>
 
         <label class="dlab2">How would you actually start? <span class="lite">(entry model)</span></label>
         <div id="modelPick" class="mpick"></div>
@@ -729,7 +733,8 @@ function openDetail(p){
         <div class="eqf">$<input type="number" id="e_lease" value="${p.lease_sqft}">/sq ft × <input type="number" id="e_sqft" value="${DATA.summary.econ_assumptions.clinic_sqft}"> sq ft <span class="eqh">(${p.lease_tier})</span></div>
         <div class="eqv" id="v_rent"></div></div>
       <div class="eqline"><div class="eqlab">− Staff</div>
-        <div class="eqf"><span id="v_moacount">1</span> Medical Office Assistant(s) × $<input type="number" id="e_moa" value="${DATA.summary.econ_assumptions.moa_salary}">/yr</div>
+        <div class="eqf"><span id="v_moacount">1</span> Medical Office Assistant(s) × $<input type="number" id="e_moa" value="${DATA.summary.econ_assumptions.moa_salary}">/yr <span class="eqh">(scaled to visit volume)</span>
+          <div class="caprow" id="v_capacity"></div></div>
         <div class="eqv" id="v_staff"></div></div>
       <div class="eqline"><div class="eqlab">− Overhead</div>
         <div class="eqf"><input type="number" id="e_oh" value="12">% of revenue <span class="eqh">(supplies, billing, admin)</span></div>
@@ -738,7 +743,8 @@ function openDetail(p){
         <div class="eqf" id="eqnote"></div>
         <div class="eqv big" id="v_net"></div></div>
       <div class="eqcompare" id="v_cmp"></div>
-      <div class="note" style="margin-top:8px">${DATA.summary.econ_assumptions.capitation_basis}</div>
+      <div class="note bcap" style="margin-top:8px">${DATA.summary.econ_assumptions.capitation_basis}</div>
+      <div class="note bffs" style="margin-top:8px">Fee-for-service: you bill OHIP per encounter — roughly a $37 periodic health exam up to richer intermediate-assessment and counselling codes. The ${'$'+CI.fee}/visit here is a rough blended average for this service mix; swap in your own billing profile. No enrolment needed and you keep walk-in revenue, but there's no capitation base, continuity bonus or after-hours premium underneath you.</div>
       <div class="note">Lease: ${DATA.summary.econ_assumptions.lease_basis} Every figure is editable — change any number to pressure-test the deal.</div>
     </div>
 
@@ -775,8 +781,18 @@ function calcEst(){
       : `<b>${CI.labs.join(' + ')}</b> ≈ <b>${CI.v} visits/patient/yr</b> (${CI.tags.join('; ')}). Capitation pays the same per enrolled patient regardless of visits — so a visit-heavy focus is more work per dollar (partly offset by premium/bonus codes). Flip to fee-for-service to let visit frequency drive revenue.`;
   }
   const rent=lease*sqft;
-  const moaCount=Math.max(1,Math.round(prov/ (DATA.summary.econ_assumptions.moa_per_providers||2)));
+  // Visits drive your costs regardless of billing model: more throughput ⇒ more staff + provider capacity.
+  const visPerProv=4200, visPerMoa=4500;   // rough full-time clinical throughput, visits/yr (editable heuristics)
+  const totalVisits=Math.round(roster*visits*prov);
+  const moaCount=Math.max(1, Math.ceil(totalVisits/visPerMoa));   // support staff scales with visit volume
   const staff=moa*moaCount;
+  const provNeeded=Math.max(1, Math.ceil(totalVisits/visPerProv));
+  const util=Math.round(totalVisits/(prov*visPerProv)*100);
+  const cap$=$('v_capacity');
+  if(cap$){
+    const over=provNeeded>prov;
+    cap$.innerHTML=`<b>Servicing load:</b> this panel generates ≈<b>${totalVisits.toLocaleString()} visits/yr</b>. A full-time provider handles ≈${visPerProv.toLocaleString()}, so you'd need ≈<b>${provNeeded}</b> provider${provNeeded===1?'':'s'} — you have ${prov} (<b class="${over?'neg':'pos'}">${util}% loaded</b>)${over?` <span class="caphot">→ add a provider or carry a smaller panel</span>`:''}.`;
+  }
   const overhead=Math.round(rev*(oh/100));
   const net=rev-rent-staff-overhead;
   const assoc=Math.round(rev*(DATA.summary.econ_assumptions.associate_split||0.7));
