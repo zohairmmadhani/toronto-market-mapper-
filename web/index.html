@@ -197,8 +197,17 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
           <option value="stepin_score">Ease of stepping in (team / FHO+)</option>
           <option value="continuity_score">Walk-in defensibility</option>
           <option value="oht_winnability_score">OHT permission-slip winnability</option>
+          <option value="generalist_fit_score">▣ Generalist (comprehensive panel) fit</option>
+          <option value="focused_fit_score">▣ Focused-practice (vertical) fit</option>
           <option value="women_health_score">◆ Women's-health demand gap</option>
           <option value="sports_med_score">◆ Sports-medicine demand gap</option>
+        </select>
+        <label style="margin-top:8px">Optimize ranking for</label>
+        <select id="optimize">
+          <option value="balanced">Overall opportunity (balanced)</option>
+          <option value="young">Lean young panel (less burnout)</option>
+          <option value="highneed">High-need / mission</option>
+          <option value="revenue">Revenue per patient ($)</option>
         </select>
         <div class="metricRow" id="tierChips">
           <span class="chip on" data-tier="A">Tier A</span>
@@ -299,11 +308,25 @@ function visible(p){
   return true;
 }
 
+let CAPMIN=130, CAPMAX=220;
+function optScore(p){
+  const mode=$('optimize')?$('optimize').value:'balanced';
+  const prof=p.panel_profile==='young'?100:p.panel_profile==='balanced'?60:30;
+  if(mode==='young') return Math.round(0.30*p.attachment_gap_score+0.22*p.continuity_score+0.18*p.stepin_score+0.15*p.growth_score+0.15*prof);
+  if(mode==='highneed') return Math.round(0.35*p.need_score+0.30*p.unmet_need_score+0.20*p.retirement_score+0.15*p.attachment_gap_score);
+  if(mode==='revenue') return Math.round(Math.max(0,Math.min(100,(p.avg_capitation-CAPMIN)/(CAPMAX-CAPMIN)*100)));
+  return p.opportunity_score;
+}
+function metricValue(p){
+  const m=$('metric').value;
+  if(m==='opportunity_score') return optScore(p);
+  return p[m];
+}
 function styleHood(f){
   const p=f.properties, metric=$('metric').value;
   const vis=visible(p);
   return {
-    fillColor: rampColor(p[metric]),
+    fillColor: rampColor(metricValue(p)),
     fillOpacity: vis?0.82:0.05,
     color: vis?(p.tier==='A'?'#e11d48':p.tier==='B'?'#f59e0b':'#9aa7b4'):'#cbd5e1',
     weight: vis?(p.tier==='A'?1.6:0.8):0.4,
@@ -319,10 +342,15 @@ function refresh(){
   const names={opportunity_score:'Overall opportunity',need_score:'Access need / demand',
     retirement_score:'Retiring-practice supply',attachment_gap_score:'Un-rostered / attachment gap',
     unmet_need_score:'Unmet need — avoidable ER',growth_score:'Rising demand',
+    generalist_fit_score:'Generalist panel fit',focused_fit_score:'Focused-practice fit',
     stepin_score:'Ease of stepping in',
     continuity_score:'Walk-in defensibility',oht_winnability_score:'OHT winnability',
     women_health_score:"Women's-health demand gap",sports_med_score:'Sports-medicine demand gap'};
-  $('legendTitle').textContent=names[$('metric').value];
+  const optLbl={young:'Lean young panel',highneed:'High-need / mission',revenue:'Revenue per patient'};
+  let title=names[$('metric').value];
+  if($('metric').value==='opportunity_score' && $('optimize').value!=='balanced') title='Tailored: '+optLbl[$('optimize').value];
+  $('legendTitle').textContent=title;
+  if(DATA.hoods) renderTargets();
 }
 
 function scoreBar(label,v,hint){
@@ -355,9 +383,11 @@ function openDetail(p){
     ${scoreBar('OHT permission-slip winnability',win)}
     <div class="note" style="margin-top:2px">Route in: <b>${p.stepin_route}</b></div>
 
-    <h3 style="margin:14px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted)">Specialty fit ◆</h3>
-    ${scoreBar("Women's-health demand gap",p.women_health_score, (p.repro_pop?p.repro_pop.toLocaleString()+' aged 15–49 · ':'')+p.family_near+' schools/daycares · '+p.women_supply_near+' clinics')}
-    ${scoreBar('Sports-medicine demand gap',p.sports_med_score, p.sports_sites_near+' athletic sites ≤2km · '+p.sports_supply_near+' physio ≤2.5km')}
+    <h3 style="margin:14px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted)">Practice type &amp; specialty fit</h3>
+    ${scoreBar('▣ Generalist (comprehensive panel) fit',p.generalist_fit_score)}
+    ${scoreBar('▣ Focused-practice (vertical) fit',p.focused_fit_score, 'best: '+p.best_specialty)}
+    ${scoreBar("◆ Women's-health demand gap",p.women_health_score, (p.repro_pop?p.repro_pop.toLocaleString()+' aged 15–49 · ':'')+p.family_near+' schools/daycares · '+p.women_supply_near+' clinics')}
+    ${scoreBar('◆ Sports-medicine demand gap',p.sports_med_score, p.sports_sites_near+' athletic sites ≤2km · '+p.sports_supply_near+' physio ≤2.5km')}
     <div class="note">High = lots of specialty demand with little nearby specialty supply. Sports demand = proximity to injury-origin sites (pitches, courts, rinks, pools, gyms); women's demand is demographic (reproductive-age + young-family texture).</div>
 
     <h3 style="margin:14px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted)">Context &amp; economics</h3>
@@ -424,9 +454,11 @@ function calcEst(){
 function findLayer(code){let found=null;hoodLayer.eachLayer(l=>{if(l.feature.properties.code===code)found=l;});return found;}
 
 function renderTargets(){
-  const t=DATA.summary.top_targets.slice(0,12).map(x=>
-    `<li data-code="${x.code}"><span class="badge ${x.tier}">${x.tier}</span>
-      <span class="tgname">${x.name}</span><span class="tgscore num">${x.opportunity}</span></li>`).join('');
+  const feats=DATA.hoods.features.map(f=>f.properties).filter(visible)
+    .map(p=>({p,s:optScore(p)})).sort((a,b)=>b.s-a.s).slice(0,12);
+  const t=feats.map(({p,s})=>
+    `<li data-code="${p.code}"><span class="badge ${p.tier}">${p.tier}</span>
+      <span class="tgname">${p.name}</span><span class="tgscore num">${s}</span></li>`).join('');
   $('targets').innerHTML=t;
   $('targets').querySelectorAll('li').forEach(li=>li.onclick=()=>{
     const l=findLayer(li.dataset.code); if(l){openDetail(l.feature.properties);map.fitBounds(l.getBounds(),{maxZoom:14,padding:[40,40]});}
@@ -515,6 +547,8 @@ async function init(){
     loadJSON('summary.json'),loadJSON('neighbourhoods.geojson'),
     loadJSON('subregions.geojson'),loadJSON('facilities.json')]);
   DATA={summary,hoods,subs,facilities};
+  const caps=hoods.features.map(f=>f.properties.avg_capitation).filter(x=>x);
+  CAPMIN=Math.min(...caps); CAPMAX=Math.max(...caps);
 
   $('s_pop').textContent=(summary.totals.population/1e6).toFixed(2)+'M';
   $('s_ret').textContent=summary.totals.est_retiring_practices;
@@ -551,6 +585,7 @@ async function init(){
   $('metric').onchange=refresh;
   $('subFilter').onchange=refresh;
   $('modelFilter').onchange=refresh;
+  $('optimize').onchange=()=>{renderTargets();refresh();};
   $('fCluster').onchange=refresh;
   $('fWin').onchange=refresh;
   document.querySelectorAll('#tierChips .chip').forEach(c=>c.onclick=()=>{c.classList.toggle('on');refresh();});

@@ -638,6 +638,18 @@ def main():
         # rising demand = population churn + rising ED use + newcomers
         r["growth_score"] = round(100 * (0.4 * mov_rank[i] + 0.35 * edt_rank[i] + 0.25 * imm_rank[i]))
 
+        # ---- Axis 2: GENERALIST (comprehensive rostered panel) vs FOCUSED (vertical) ----
+        # Generalist fit: rosterable comprehensive demand you can hold long-term.
+        r["generalist_fit_score"] = round(
+            0.28 * r["need_score"] + 0.24 * r["attachment_gap_score"] +
+            0.20 * r["retirement_score"] + 0.16 * r["stepin_score"] +
+            0.12 * r["continuity_score"])
+        # Focused-practice fit: best specialty vertical (FFS/focused roster, tolerates episodic).
+        best = max(r["women_health_score"], r["sports_med_score"])
+        r["focused_fit_score"] = round(min(100, best + 0.10 * (100 - r["continuity_score"])))
+        r["best_specialty"] = ("women's health" if r["women_health_score"] >= r["sports_med_score"]
+                               else "sports medicine")
+
     # ---- recommended clinic model (geographic segmentation) ----------------
     for r in recs:
         r["recommended_model"], r["model_rationale"], r["model_size"] = recommend_model(r)
@@ -672,37 +684,43 @@ def _counts(labels):
 
 
 def recommend_model(r):
-    """Pick the clinic model that best fits a neighbourhood's measured signals.
+    """Pick the funding/size model that best fits a neighbourhood's measured signals,
+    focused on the three entry paths that matter: FHO+ succession, IPCT/NP-led, Solo FFS.
     Returns (label, rationale, size_note)."""
     gap = r["attachment_gap_score"]; ret = r["retirement_score"]
     win = r["oht_winnability_score"]; cont = r["continuity_score"]
     team = r["team_near"]; cluster = r["cluster_feasible"]; need = r["need_score"]
+    young = r["panel_profile"] == "young"
     panels = round((r["est_orphaned_patients"] or 0) / 1400, 1)
     size = (f"Retiring pipeline ≈ {panels} clinician panel(s) (~1,300–1,500 patients each); "
-            f"{r['enrol_rate_pct']:.0f}% currently enrolled." if r.get("enrol_rate_pct") is not None
-            else f"Retiring pipeline ≈ {panels} clinician panel(s).")
+            f"{r['enrol_rate_pct']:.0f}% currently enrolled; ${r['avg_capitation']}/patient age-adjusted."
+            if r.get("enrol_rate_pct") is not None else f"Retiring pipeline ≈ {panels} clinician panel(s).")
 
-    if cont <= 35 and gap >= 65:
-        return ("Walk-in / episodic (FFS)",
-                "Dense walk-ins + many transient un-rostered patients — a capitated roster is hard "
-                "to defend; episodic FFS or a focused-vertical clinic fits better than a panel.", size)
-    if ret >= 60 and (cluster or team >= 1):
+    # FHO+ succession — inherit retiring rosters and slot into blended capitation
+    if ret >= 58 and (cluster or team >= 1):
         return ("FHO+ succession",
                 "High MEASURED retirement exposure with an FHO+/team to slot into — take over the "
-                "inherited rosters and step into blended capitation (needs ~6 MDs total, but you "
-                "join an existing group rather than build one).", size)
-    if gap >= 60 and win >= 58:
-        return ("NP-led / IPCT team",
+                "inherited rosters and step into blended capitation. Needs ~6 MDs total, but you "
+                "join an existing group rather than assemble one.", size)
+    # IPCT / NP-led team — win salaried staff to attach the un-rostered
+    if gap >= 58 and win >= 58:
+        return ("IPCT / NP-led team",
                 "Many un-rostered patients in a winnable OHT — bid for IPCT funding to attach them. "
                 "Can be NP-led or a single MD + salaried staff; no 6-doctor requirement.", size)
-    if ret >= 55:
-        return ("Solo / small takeover",
-                "Retiring capacity but thin team scaffolding nearby — take over a practice and plan "
-                "to recruit partners or bid IPCT for staff.", size)
-    if need >= 55 or gap >= 55:
-        return ("Comprehensive primary-care team",
-                "Solid underlying need — a general team clinic fits; the route (FHO+ vs IPCT) depends "
-                "on OHT appetite and nearby groups.", size)
+    # Solo FFS — the lean entry path, three flavours
+    if young and gap >= 48:
+        return ("Solo FFS — young sticky panel",
+                "Young, low-acuity, mostly un-rostered. Low $/patient but low effort per patient: "
+                "roster a sticky panel you own for routine and multi-week episodes (not one-and-done "
+                "walk-in). Lean headcount, low burnout — a stable solo book of business.", size)
+    if ret >= 52:
+        return ("Solo FFS — practice takeover",
+                "Retiring capacity but thin team scaffolding nearby — take over a practice solo; "
+                "bid IPCT later once you have a base.", size)
+    if need >= 50 or gap >= 50:
+        return ("Solo FFS — build a panel",
+                "Real underlying need but no obvious retiring practice or team to join — start lean "
+                "and roster a panel over time.", size)
     return ("Lower priority", "Signals are modest across the board here.", size)
 
 
