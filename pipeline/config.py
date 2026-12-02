@@ -238,6 +238,25 @@ SPECIALTY = dict(
 )
 
 # ----------------------------------------------------------------------------
+# Forward projection of the unserved (not-formally-rostered) population.
+# A planning estimate that COMBINES: today's un-rostered people + patients
+# orphaned as their 65+ doctor retires + the unattached share of residents moving
+# into newly-permitted homes. Gross inflow — ignores system re-attachment — so
+# read it as "the attachment gap pipeline", not a net forecast.
+# ----------------------------------------------------------------------------
+PROJECTION = dict(
+    orphan_fraction=0.60,       # share of patients on a 65+ doctor who get orphaned as those doctors retire
+    orphan_years=6,             # years over which that orphaning plays out
+    newcomer_unattached=0.55,   # share of new-build residents who start without a family doctor
+    occupancy_years=5,          # years over which permitted homes fill
+    persons_per_unit=1.9,       # residents per new dwelling (Toronto avg)
+    horizons=[0, 2, 4, 6],
+    note="Projected not-formally-rostered population = today's un-rostered + orphaning from retiring "
+         "65+ doctors (60% of the on-a-65+-doctor pool over 6 yrs) + unattached share (55%) of "
+         "residents filling newly-permitted homes over 5 yrs. Gross inflow; planning estimate.",
+)
+
+# ----------------------------------------------------------------------------
 # Opportunity scoring weights (0..1, need not sum to 1 — normalised at build)
 # Framed for a YOUNG MD looking to TAKE OVER a retiring practice.
 # ----------------------------------------------------------------------------
