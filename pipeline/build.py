@@ -222,6 +222,17 @@ def main():
     fp_points = team_sites + offices
     osm_ok = len(offices) >= 20  # OSM considered usable
 
+    # Locate REAL observed doctor offices inside each neighbourhood. Physician age
+    # is not published by area, and resident age is NOT a reliable proxy for it, so
+    # we distribute the province-wide retirement count by where practices actually
+    # ARE (observed offices) + population — never by how old the residents are.
+    offices_in = defaultdict(int)
+    for o in offices:
+        for code, h in hoods.items():
+            if geo.point_in_geometry(o["lon"], o["lat"], h["geometry"]):
+                offices_in[code] += 1
+                break
+
     R = C.RETIREMENT
     recs = []
     for code, h in hoods.items():
@@ -243,9 +254,10 @@ def main():
         solo_obs = sum(1 for o in offices if o["solo"]
                        and geo.haversine_km(h["lat"], h["lon"], o["lat"], o["lon"]) <= 1.5)
 
-        # retirement estimate — population-anchored to provincial rates (robust)
+        # retirement estimate — province-wide count, distributed below by observed
+        # practice locations + population (NOT by resident age)
         est_fps = pop * 0.88 / R["avg_solo_roster"] if pop else 0
-        est_retiring = est_fps * R["pct_fps_65plus"]
+        est_retiring = est_fps * R["pct_fps_65plus"]   # pop-based seed; re-distributed after loop
         est_orphaned = est_retiring * R["avg_solo_roster"]
 
         team_per_10k = (team_near / pop * 10000) if pop else 0
@@ -260,9 +272,22 @@ def main():
             fp_within_5km=fp_within,
             walkins_3km=walk_within,
             solo_offices_obs=solo_obs,
+            offices_in_hood=offices_in.get(code, 0),
             est_retiring_practices=round(est_retiring, 1),
             est_orphaned_patients=int(round(est_orphaned)),
         ))
+
+    # ---- re-distribute the city-wide retirement count by REAL observed practice
+    #      locations (45%) + population (55%); keep the city total unchanged -------
+    if osm_ok:
+        tot_ret = sum(r["est_retiring_practices"] for r in recs) or 1
+        tot_pop = sum(r["pop"] for r in recs) or 1
+        tot_off = sum(r["offices_in_hood"] for r in recs) or 1
+        for r in recs:
+            share = 0.55 * (r["pop"] / tot_pop) + 0.45 * (r["offices_in_hood"] / tot_off)
+            blended = tot_ret * share
+            r["est_retiring_practices"] = round(blended, 1)
+            r["est_orphaned_patients"] = int(round(blended * R["avg_solo_roster"]))
 
     # ---- percentile-based scores (across the 158) --------------------------
     def col(key): return [r[key] for r in recs]
@@ -411,7 +436,8 @@ def write_pitch(r, sub):
     p.append(
         f"We estimate ~{r['est_retiring_practices']:.0f} family practices here are led by a "
         f"physician likely to retire within {C.RETIREMENT['horizon_years']} years "
-        f"(ICES: {int(C.RETIREMENT['pct_fps_65plus']*100)}% of family doctors are 65+), "
+        f"(ICES: {int(C.RETIREMENT['pct_fps_65plus']*100)}% of family doctors are 65+, applied to "
+        f"{r['offices_in_hood']} observed practices + population — not resident age), "
         f"putting roughly {r['est_orphaned_patients']:,} patients at risk of losing their doctor "
         f"— a ready-made roster to take over instead of building one from zero."
     )
