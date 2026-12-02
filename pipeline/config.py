@@ -84,6 +84,13 @@ SOURCES = {
         vintage="2024",
         url="https://www.arcgis.com/home/item.html?id=96f051bb86754ff3aa8d121bbe6b2685",
     ),
+    "permits": dict(
+        file="new_units_by_hood.json",
+        label="Net new dwelling units (active building permits 2019+), geocoded to neighbourhoods via the City address repository — a forward look at where residents (future patients) are arriving",
+        org="City of Toronto Open Data (Building Permits + Address Points)",
+        vintage="2019–present",
+        url="https://open.toronto.ca/dataset/building-permits-active-permits/",
+    ),
 }
 
 # ----------------------------------------------------------------------------

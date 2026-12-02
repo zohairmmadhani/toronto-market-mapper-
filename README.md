@@ -27,6 +27,8 @@ a clinic-builder actually faces:
 | **Access need / demand** | Where are the underserved patients? | 2021 Census: seniors, newcomers, low-income, population vs existing team supply |
 | **Retiring-practice supply** | How many practices are winding down to take over? | **MEASURED** per neighbourhood (OCHPP/ICES, 2024): the count & % of formally-enrolled patients whose family physician is aged 65+ |
 | **Un-rostered / attachment gap** | Where are patients without a roster home? | **MEASURED** per neighbourhood (OCHPP, 2024): formal-enrolment rate vs population |
+| **Unmet need** | Where is primary-care access failing now? | **MEASURED** ER visits per capita (OCHPP/ICES), trended 2021-23 → 2023-25 |
+| **Development pipeline** | Where are *future* patients arriving? | Net new dwelling units from active building permits (2019+), geocoded to neighbourhoods via the City address repository (~244k future residents) |
 | **Ease of stepping in** | Can you join a funded team or an FHO+ instead of going solo? | Ontario Health Family Health Team / CHC / NP-Led Clinic locations + OSM family-practice points within 5 km |
 | **Walk-in defensibility** | Will nearby walk-ins poach your rostered patients (the up-to-15% clawback)? | OpenStreetMap clinic / walk-in points within 3 km |
 | **OHT permission-slip winnability** | Will the local Ontario Health Team endorse your funding bid? | LHIN sub-region geography + the published IPCT scoring criteria (unattached-patient attachment, OHT gating) − hospital-dominance friction |
@@ -101,14 +103,8 @@ cd web && python -m http.server 8000   # then open http://localhost:8000
 https://raw.githack.com/zohairmmadhani/toronto-market-mapper-/claude/nice-knuth-tip2fz/web/standalone.html
 ```
 
-**GitHub Pages** (the clean URL) needs a one-time repo toggle:
-1. Repo **Settings → Pages → Build and deployment → Source: GitHub Actions**.
-2. The included workflow (`.github/workflows/pages.yml`) then auto-deploys `web/` on
-   every push, publishing the full fetch-based app (map + `data/*.json`) at:
-   `https://zohairmmadhani.github.io/toronto-market-mapper-/`
-
-Until Pages is enabled, that workflow run shows red at the `configure-pages` step —
-that's the enablement, not a bug.
+**GitHub Pages — live:** https://zohairmmadhani.github.io/toronto-market-mapper-/
+The workflow (`.github/workflows/pages.yml`) auto-deploys `web/` on every push.
 
 ---
 

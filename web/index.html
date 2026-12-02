@@ -217,7 +217,8 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
           <option value="retirement_score">Retiring-practice supply (measured)</option>
           <option value="attachment_gap_score">Un-rostered patients / attachment gap (measured)</option>
           <option value="unmet_need_score">Unmet need — avoidable ER use (measured)</option>
-          <option value="growth_score">Rising demand (movers + ER trend + newcomers)</option>
+          <option value="growth_score">Rising demand (new homes + movers + ER trend)</option>
+          <option value="development_score">Development pipeline — new homes coming (future demand)</option>
           <option value="ed_trend">ER-visit trend ▲ worsening / ▼ improving (diverging)</option>
           <option value="ipct_fit_score">IPCT award-fit (predicts funding approval)</option>
           <option value="stepin_score">Ease of stepping in (team / FHO+)</option>
@@ -390,7 +391,8 @@ function refresh(){
   const names={opportunity_score:'Overall opportunity',need_score:'Access need / demand',
     retirement_score:'Retiring-practice supply',attachment_gap_score:'Un-rostered / attachment gap',
     unmet_need_score:'Unmet need — avoidable ER',growth_score:'Rising demand',
-    ed_trend:'ER-visit trend (▲ worse / ▼ better)',ipct_fit_score:'IPCT award-fit',
+    ed_trend:'ER-visit trend (▲ worse / ▼ better)',development_score:'Development pipeline (new homes)',
+    ipct_fit_score:'IPCT award-fit',
     generalist_fit_score:'Generalist panel fit',focused_fit_score:'Focused-practice fit',
     stepin_score:'Ease of stepping in',
     continuity_score:'Walk-in defensibility',oht_winnability_score:'OHT winnability',
@@ -461,6 +463,7 @@ function openDetail(p){
       <div class="facts" style="margin-top:10px">
         <div class="fact"><div class="fv num">$${p.avg_capitation}</div><div class="fk">avg $/patient/yr (age-adjusted)</div></div>
         <div class="fact"><div class="fv">${p.panel_profile}</div><div class="fk">panel profile (${p.youth_share}% aged 20–39)</div></div>
+        <div class="fact"><div class="fv num">${p.new_dwellings!=null?p.new_dwellings.toLocaleString():'–'}</div><div class="fk">new homes in permits (≈${p.future_residents?p.future_residents.toLocaleString():'–'} future residents)</div></div>
         <div class="fact"><div class="fv num">${p.ltc_near}</div><div class="fk">LTC homes ≤2km</div></div>
         <div class="fact"><div class="fv num">${p.pct_pre1980!=null?p.pct_pre1980+'%':'–'}</div><div class="fk">housing pre-1980 (maturity)</div></div>
         <div class="fact"><div class="fv num">${p.mover_rate_5yr!=null?p.mover_rate_5yr+'%':'–'}</div><div class="fk">moved in last 5 yrs (churn)</div></div>

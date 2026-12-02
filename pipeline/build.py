@@ -137,6 +137,16 @@ def load_ed_visits(fname, _sheet=None):
     return out
 
 
+def load_new_units():
+    """Net new dwelling units (building permits 2019+, geocoded to neighbourhoods)
+    — a forward-looking signal of patients arriving. Keyed by normalised name."""
+    try:
+        d = json.load(open(cpath("new_units_by_hood.json")))
+    except FileNotFoundError:
+        return {}
+    return {norm_name(k): v for k, v in d.items()}
+
+
 def load_ltc():
     try:
         gj = json.load(open(cpath("oh_ltc.geojson")))
@@ -351,6 +361,7 @@ def main():
     ed_now = load_ed_visits("ochpp_ed_2325.xlsx")
     ed_prev = load_ed_visits("ochpp_ed_2123.xlsx")
     ltc = load_ltc()
+    new_units = load_new_units()
     facilities = load_facilities()
     offices, walkins = load_osm()
     women_sup, sports_sup, fitness = load_specialty_osm()
@@ -417,6 +428,8 @@ def main():
         ed_trend = round(ed_rate - ed_rate_prev, 1) if (ed_rate and ed_rate_prev) else None
         # ---- LTC homes nearby (concentrated elderly demand) ----
         ltc_near = count_within(h, ltc, 2.0)
+        # ---- development pipeline: net new dwelling units (future residents) ----
+        new_dwellings = new_units.get(norm_name(h["name"]), 0)
 
         # specialty demand age bands (totals; see SPECIALTY note on sex proxy)
         repro = sum((c.get(k) or 0) for k in ("a15_19", "a20_24", "a25_29", "a30_34",
@@ -482,6 +495,8 @@ def main():
             youth_share=round(youth_share, 1),
             pct_pre1980=pct_pre1980, mover_rate_5yr=mover_rate,
             ed_rate=ed_rate, ed_trend=ed_trend, ltc_near=ltc_near,
+            new_dwellings=int(new_dwellings),
+            future_residents=int(new_dwellings * 1.9),  # ~1.9 persons/new unit (Toronto avg)
             est_retiring_practices=round(est_retiring, 1),
             est_orphaned_patients=int(round(est_orphaned)),
         ))
@@ -630,13 +645,17 @@ def main():
     ed_rank = percentile_ranks([(r["ed_rate"] or 0) for r in recs])
     mov_rank = percentile_ranks([(r["mover_rate_5yr"] or 0) for r in recs])
     edt_rank = percentile_ranks([(r["ed_trend"] or 0) for r in recs])
+    dev_rank = percentile_ranks([r["new_dwellings"] for r in recs])
     for i, r in enumerate(recs):
         # high score = low formal-enrolment rate = more un-rostered patients to attach
         r["attachment_gap_score"] = round(100 * (1 - er_rank[i]))
         # high ED per-capita = unmet primary-care access
         r["unmet_need_score"] = round(100 * ed_rank[i])
-        # rising demand = population churn + rising ED use + newcomers
-        r["growth_score"] = round(100 * (0.4 * mov_rank[i] + 0.35 * edt_rank[i] + 0.25 * imm_rank[i]))
+        # development pipeline: net new homes being built = future residents arriving
+        r["development_score"] = round(100 * dev_rank[i])
+        # rising demand = new housing (forward) + churn + rising ED use + newcomers
+        r["growth_score"] = round(100 * (0.35 * dev_rank[i] + 0.28 * mov_rank[i] +
+                                         0.22 * edt_rank[i] + 0.15 * imm_rank[i]))
         # IPCT award-fit: mirrors the REAL published selection criteria — net new
         # attachment of un-rostered patients (dominant) + unmet access + OHT gating.
         # (Ontario funded 78 teams in 2024 and 130 in 2025, chosen on postal-code
@@ -767,6 +786,12 @@ def write_pitch(r, sub):
         p.append(
             f"About {r['enrol_rate_pct']:.0f}% of residents are formally enrolled with a family doctor "
             f"here (OCHPP 2024) — the rest are the un-rostered patients an OHT most wants attached."
+        )
+    if r.get("new_dwellings", 0) >= 500:
+        p.append(
+            f"Forward look: ~{r['new_dwellings']:,} new homes are in the building-permit pipeline here "
+            f"(≈{r['future_residents']:,} future residents) — demand is arriving, not just present. "
+            f"Rostering early means you grow with the neighbourhood."
         )
     p.append(
         f"Stepping in here: {r['stepin_route']}. {r['team_near']} funded team clinic(s) sit within "
