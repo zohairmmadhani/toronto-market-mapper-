@@ -16,10 +16,24 @@ DATA = os.path.join(WEB, "data")
 FILES = ["summary.json", "neighbourhoods.geojson", "subregions.geojson", "facilities.json"]
 
 
+LEAFLET_LINK = '<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">'
+
+
+def inline_leaflet_css(html):
+    """Replace the external Leaflet stylesheet with an inline copy so the page is
+    self-sufficient (artifact CSP blocks non-Google external stylesheets)."""
+    css_path = os.path.join(WEB, "vendor", "leaflet.min.css")
+    if not os.path.exists(css_path):
+        return html
+    css = open(css_path, encoding="utf-8").read()
+    return html.replace(LEAFLET_LINK, "<style>/* leaflet 1.9.4 */\n" + css + "</style>", 1)
+
+
 def main():
     app = open(os.path.join(WEB, "app.html"), encoding="utf-8").read()
+    app = inline_leaflet_css(app)
 
-    # index.html == app.html (fetches ./data/*.json) — for Pages deployment
+    # index.html (fetches ./data/*.json) — for Pages deployment
     with open(os.path.join(WEB, "index.html"), "w", encoding="utf-8") as fh:
         fh.write(app)
 
