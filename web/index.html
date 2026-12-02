@@ -158,19 +158,16 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
 .billtab .bt{flex:1;padding:4px 6px;font-size:10.5px;font-weight:600;border-radius:7px;cursor:pointer;
   background:var(--panel);border:1px solid var(--line);color:var(--muted);line-height:1.2}
 .billtab .bt:hover{color:var(--ink)}
-.eq .bcapsel{background:var(--accent);border-color:var(--accent);color:#06240f}
-.eq.ffs .bcapsel{background:var(--panel);border-color:var(--line);color:var(--muted)}
-.eq.ffs .bffssel{background:var(--accent);border-color:var(--accent);color:#06240f}
-.eq .bffs{display:none}.eq.ffs .bffs{display:inline}
-.eq.ffs .bcap{display:none}
-.intensity{margin-top:7px;font-size:11px;color:var(--muted);line-height:1.45;
-  padding:7px 9px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.eq.cap .bt[data-bill=cap],.eq.ffs .bt[data-bill=ffs],.eq.mix .bt[data-bill=mix]{background:var(--accent);border-color:var(--accent);color:#04121c}
+.eq .bmix{display:none}.eq.mix .bmix{display:inline}
+.eqctx{margin-bottom:9px;padding:9px 10px;background:var(--panel);border:1px solid var(--line);border-radius:9px}
+.ctxr{font-size:11.5px;color:var(--muted);line-height:2.1}
+.ctxr b{color:var(--ink);font-weight:700}
+.intensity{margin-top:4px;font-size:11px;color:var(--muted);line-height:1.45}
 .intensity b{color:var(--ink);font-weight:600}
-.caprow{margin-top:6px;font-size:11px;color:var(--muted);line-height:1.45}
+.caprow{margin-top:4px;font-size:10.5px;color:var(--muted);line-height:1.4}
 .caprow b{color:var(--ink);font-weight:600}
 .caphot{color:var(--warn);font-weight:600}
-.eq .note.bcap{display:block}.eq .note.bffs{display:none}
-.eq.ffs .note.bcap{display:none}.eq.ffs .note.bffs{display:block}
 .pos{color:var(--ok)}.neg{color:var(--crit)}
 .note{font-size:11px;color:var(--muted);margin-top:6px}
 .flagwarn{color:var(--warn);font-weight:600}
@@ -197,7 +194,7 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
 .sr-v{font-size:16px;font-weight:800;font-family:"Space Grotesk",sans-serif;line-height:1;min-width:58px}
 .sr-k{font-size:12px;font-weight:600;flex:1;min-width:0}
 .sr-cmp{font-size:10.5px;font-weight:600;color:var(--muted);white-space:nowrap}
-.sr-cmp.hi{color:#e85a4f}.sr-cmp.lo{color:#2ea36a}
+.sr-cmp.good{color:#2ea36a}.sr-cmp.bad{color:#e85a4f}
 .morestats{margin-top:8px}
 .morestats summary{font-size:12px}
 .dl{border:1px solid var(--line);background:var(--panel);color:var(--muted);border-radius:6px;
@@ -224,6 +221,12 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
 .ptile .pp{font-size:13px;font-weight:700;margin-bottom:4px}
 .ptile .pr{font-size:12px;line-height:1.35;margin:3px 0}
 .ptile .pl{display:inline-block;min-width:92px;color:var(--muted);font-weight:600;font-size:10.5px;text-transform:uppercase;letter-spacing:.3px;margin-right:4px}
+.ptile .pb{margin:4px 0 0;padding-left:16px}
+.ptile .pb li{font-size:12px;line-height:1.4;margin:3px 0}
+.ptile .pnote{font-weight:400;font-size:10px;color:var(--muted);text-transform:none;letter-spacing:0}
+.awardfit{display:flex;align-items:center;gap:10px;margin:8px 0 2px;padding:8px 11px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
+.awardfit .afn{font-family:"Space Grotesk",sans-serif;font-size:20px;font-weight:700;color:var(--accent);line-height:1}
+.awardfit .aft{font-size:11px;color:var(--muted);line-height:1.35}
 .dsec{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);margin:16px 0 7px;padding-bottom:4px;border-bottom:1px solid var(--line)}
 .fithead{display:flex;align-items:center;gap:12px;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 14%,var(--panel)),var(--panel2));border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0}
 .fithead .fh-n{font-size:34px;font-weight:800;font-family:"Space Grotesk",sans-serif;line-height:1;color:var(--accent)}
@@ -413,18 +416,24 @@ function buildRanks(){
     orph:pctRank(p=>p.est_orphaned_patients), fut:pctRank(p=>p.future_residents),
     fp:pctRank(p=>p.fp_within_5km),    walk:pctRank(p=>p.walkins_3km),
     team:pctRank(p=>p.team_near),      hosp:pctRank(p=>p.hospitals_3km),
-    mover:pctRank(p=>p.mover_rate_5yr)
+    mover:pctRank(p=>p.mover_rate_5yr),
+    // IPCT / team-funding "award-fit" — same weighting the province's own selection uses:
+    // attachment gap (50%) + unmet access (30%) + OHT winnability (20%).
+    award:pctRank(p=>0.50*(p.attachment_gap_score||0)+0.30*(p.unmet_need_score||0)+0.20*(p.oht_winnability_score||0))
   };
+  RANKF.award=R.award;
   const g=(m,c)=>(m[c]==null?0.5:m[c]);
   const raw={};
   DATA.hoods.features.forEach(f=>{const p=f.properties,c=p.code;
     const demand = 0.46*g(R.unros,c)+0.24*g(R.ed,c)+0.18*g(R.orph,c)+0.12*g(R.fut,c);
     const supply = 0.42*g(R.fp,c)+0.26*g(R.walk,c)+0.16*g(R.team,c)+0.16*g(R.hosp,c); // clinic + hospital density
     const churn  = g(R.mover,c);                                                      // migratory / transient panel
-    raw[c] = demand - 0.65*supply - 0.30*churn - (p.oht_hospital_dominated?0.08:0);
+    // award-fit rewards places that also screen well for public funding (the RFP insight)
+    raw[c] = demand + 0.15*g(R.award,c) - 0.65*supply - 0.30*churn - (p.oht_hospital_dominated?0.08:0);
   });
   RANKF.gap=pctRank(p=>raw[p.code]);   // re-rank the net gap so the map spreads 0–100
 }
+function awardFit(p){return Math.round(((RANKF.award||{})[p.code]??0)*100);}
 function whoActive(){return WHOK.filter(k=>WEIGHTS[k]>0);}
 function optScore(p){ // fit = how well it matches WHO you serve, blended with baked opportunity
   const who=whoActive();
@@ -453,10 +462,14 @@ const MODELS=[
   d:'Take over a retiring doctor’s practice and its roster. Bill through a Family Health Organization — capitation (a set fee per patient), not a job.',
   req:'Needs a practice to inherit + 5 other independent docs to form the FHO billing group (partners, not a boss).',
   trade:'Upside: an instant roster on steady capitation. Blockers: no solo FHO (6-doc rule); joining a capitation group needs Ministry sign-off — managed-entry caps + co-location rules in some areas; rosters capped ~2,400/doc; walk-ins can dock the continuity bonus.'},
- {v:'Solo fee-for-service',pre:true,t:'Open your own clinic',
+ {v:'Solo fee-for-service',pre:true,t:'Open your own clinic (fee-for-service)',
   d:'Open and own a clinic from scratch; bill OHIP per visit (fee-for-service).',
   req:'Needs capital for lease + staff up front, and patience while the panel fills.',
   trade:'Upside: full control, and no entry gate — no Ministry or neighbour sign-off to open. Blockers: slow ramp, no capitation floor; no outside equity (corporate ownership banned); no cash charges for insured care.'},
+ {v:'greenfield-cap',fn:p=>!p.oht_hospital_dominated,t:'Open a new capitation practice',
+  d:'Start a brand-new independent practice that bills capitation (a set fee per enrolled patient), not just per visit. Two routes: a solo Comprehensive Care Model (CCM) contract — fee-for-service plus a small monthly per-patient top-up — or forming / joining a Family Health Organization or Network group.',
+  req:'CCM: open to most family docs, modest capitation. Full FHO/FHN capitation: Ministry sign-off (managed-entry), and the group route needs other independent docs to join with.',
+  trade:'Upside: a per-patient income floor without inheriting someone else’s practice. Blockers: managed-entry caps limit new capitation spots in some areas; hospital-dominated Ontario Health Teams (hidden here) are the hardest to enter.'},
  {v:'Lower priority',t:'Lower priority',
   d:'Weaker underlying opportunity — demand already served, or entry is hard.',
   req:'',
@@ -466,10 +479,13 @@ let modelSel='';
 function modelMatch(p){
   if(!modelSel) return true;
   const m=MODELS.find(x=>x.v===modelSel);
-  return m&&m.pre ? (p.recommended_model||'').startsWith(modelSel) : p.recommended_model===modelSel;
+  if(!m) return true;
+  if(m.fn) return m.fn(p);
+  return m.pre ? (p.recommended_model||'').startsWith(modelSel) : p.recommended_model===modelSel;
 }
 function modelCount(m){
   if(!m.v) return DATA.hoods.features.length;
+  if(m.fn) return DATA.hoods.features.filter(f=>m.fn(f.properties)).length;
   return DATA.hoods.features.filter(f=>m.pre?(f.properties.recommended_model||'').startsWith(m.v):f.properties.recommended_model===m.v).length;
 }
 function renderModels(){
@@ -587,13 +603,16 @@ function cmpTail(id,rel){const dir=(META[id]||{}).dir;if(!dir||dir==='neutral'||
   if(dir==='need')return rel>0?" Above the city norm — a stronger-than-average signal of unmet need.":" Below the city norm — demand here is comparatively modest.";
   return rel>0?" Above the city norm — a relatively crowded field.":" Below the city norm — relatively little competition.";}
 const esc=s=>(''+s).replace(/"/g,'&quot;').replace(/</g,'&lt;');
+// Is a reading good or bad for OUR opportunity? need/demand high = good; supply/competition high = bad.
+function goodness(id,rel){const dir=(META[id]||{}).dir; if(!dir||dir==='neutral'||!rel)return 0;
+  return dir==='supply'? -rel : rel;}
 function statRow(id,p){const m=DL[id],mt=META[id]||{},v=m.get(p);
-  const c=cmpCity(id,v), s=srcOf(id);
+  const c=cmpCity(id,v), s=srcOf(id), g=goodness(id,c.rel);
   const tip=(mt.what||'')+(s?`  —  ${s.label.split(' (')[0]} (${s.vintage})`:'');
   return `<div class="statrow" title="${esc(tip)}">
     <span class="sr-v num">${fmtVal(id,v)}</span>
     <span class="sr-k">${mt.lab||m.lab}</span>
-    ${c.txt?`<span class="sr-cmp ${c.rel>0?'hi':c.rel<0?'lo':''}">${c.txt}</span>`:''}
+    ${c.txt?`<span class="sr-cmp ${g>0?'good':g<0?'bad':''}">${c.txt}</span>`:''}
     <button class="dl" data-metric="${id}" title="Download &quot;${esc(mt.lab||m.lab)}&quot; for all 158 neighbourhoods (CSV)">↓</button>
   </div>`;}
 
@@ -607,6 +626,10 @@ function whyRow(k,v,basis){return `<div class="wrow"><span class="wk">${k}</span
 
 // ---- Order the detail stats by what's most relevant to the current design ----
 const ALLSTATS=['unrostered','orphaned','ed_rate','future_residents','pop','youth_share','senior_pct','newcomer_pct','repro_pop','mover_rate_5yr','pct_pre1980','avg_capitation','fp_within_5km','team_near','walkins_3km','ltc_near','women_supply_near','sports_supply_near'];
+// shown elsewhere, so kept out of the Key-numbers list: unrostered (its own top row),
+// orphaned (folded into the retiring-practices row), avg_capitation (lives in the calculator),
+// women_supply_near (plotted on the map as pins).
+const STAT_HIDE=['unrostered','orphaned','avg_capitation','women_supply_near'];
 const FOCUS_BOOST={
  kids:['repro_pop','youth_share','future_residents','mover_rate_5yr'],
  women:['repro_pop','women_supply_near','youth_share','mover_rate_5yr'],
@@ -724,86 +747,91 @@ function openDetail(p){
       </div>
     </div>
 
+    <div class="awardfit" title="Modeled on how Ontario scores Interprofessional Primary Care Team (IPCT) bids: attachment gap 50% · unmet access 30% · OHT winnability 20%. The province funded 78 teams in 2024 and 130 in 2025, so a high score flags where a publicly-funded team bid is most likely to land. This is baked into the fit score above.">
+      <span class="afn num">${awardFit(p)}</span>
+      <span class="aft">Team-funding award-fit — how well this area would screen for public IPCT funding (attachment gap · unmet access · OHT winnability). 78 teams funded 2024, 130 in 2025.</span>
+    </div>
+
     <div class="assess">
       <div class="acol ok"><div class="ah">Opportunity</div><ul>${ASS.pros.map(x=>`<li>${x}</li>`).join('')}</ul></div>
       <div class="acol no"><div class="ah">Blockers</div><ul>${ASS.cons.map(x=>`<li>${x}</li>`).join('')}</ul></div>
       <div class="acol rk"><div class="ah">Risks</div><ul>${ASS.risks.map(x=>`<li>${x}</li>`).join('')}</ul></div>
     </div>
 
-    <div class="modelbox">
-      <div class="ml">What you'd build here</div>
-      <div class="mv">${p.recommended_model}${p.specialty_flag?` <span class="specflag">◆ ${p.specialty_flag}</span>`:''}</div>
-      <div class="why">
-        ${whyRow('Retiring pipeline',(p.est_retiring_practices!=null?'≈'+p.est_retiring_practices+' practice'+(p.est_retiring_practices==1?'':'s'):'—')+(p.est_orphaned_patients?' · '+n(p.est_orphaned_patients)+' patients on a 65+ doctor':''),p.retirement_measured?'measured — OCHPP/ICES 2024':'estimated')}
-        ${whyRow('Un-rostered demand',n(unr)+(notEnrol!=null?' · '+notEnrol+'% not enrolled':''),'OCHPP 2024')}
-        ${whyRow('Teams to join ≤2km',n(p.team_near)+(p.team_nearest_km!=null?' · nearest '+p.team_nearest_km+'km':''),'Ontario Health 2024')}
-        ${whyRow('FHO+ (6 docs) nearby',p.cluster_feasible?'yes':'no',n(p.fp_within_5km)+' practices ≤5km')}
-        ${whyRow('Permission slip',needsSlip?'required — '+p.subregion+' Ontario Health Team':'not required for this model','')}
-        ${whyRow('Revenue','$'+p.avg_capitation+' / patient / yr','age-adjusted')}
+    <div class="dsec">Key numbers</div>
+    <div class="stats">
+      <div class="statrow" title="Practices whose lead doctor is 65+ and likely to retire without a named successor. Derived: patients on a 65+ doctor (OCHPP/ICES 2024) ÷ a typical ~1,250-patient panel.">
+        <span class="sr-v num">${p.est_retiring_practices!=null?'≈'+Math.round(p.est_retiring_practices):'—'}</span>
+        <span class="sr-k">Practices likely retiring soon${p.est_orphaned_patients?` · ${n(p.est_orphaned_patients)} patients on a 65+ doctor`:''}</span>
+        <span class="sr-cmp">${p.retirement_measured?'OCHPP/ICES 2024':'estimated'}</span>
       </div>
-      <div class="mr" style="margin-top:6px">You'd build it as <b>${buildAs(p)}</b>.</div>
+      ${statRow('unrostered',p)}
+      ${ORD.filter(id=>!STAT_HIDE.includes(id)).map(id=>statRow(id,p)).join('')}
     </div>
 
-    <div class="dsec">Key numbers for your design</div>
-    <div class="stats">${ORD.slice(0,6).map(id=>statRow(id,p)).join('')}</div>
-    <details class="collap morestats"><summary>All ${ORD.length-6} more data points</summary>
-      <div class="stats" style="margin-top:8px">${ORD.slice(6).map(id=>statRow(id,p)).join('')}</div>
-    </details>
-
-    <div class="dsec">The pitch — what each party needs to hear</div>
+    <div class="dsec">The pitch — punchy, by party</div>
     <div class="pitch2">
       <div class="ptile">
         <div class="pp">Landlord</div>
-        <div class="pr"><span class="pl">Their problem</span>Clinical-grade space here leases around $${p.lease_sqft}/sq ft and landlords fear vacancy and tenant churn in a soft market.</div>
-        <div class="pr"><span class="pl">What you need</span>A ~${n(DATA.summary.econ_assumptions.clinic_sqft)} sq ft unit on a long lease, ideally with a fit-out allowance.</div>
-        <div class="pr"><span class="pl">Your offer</span>A family practice is a 10–15-year anchor tenant on publicly-funded, recession-proof rent that pulls daily foot traffic for a pharmacy or lab next door.</div>
+        <ul class="pb">
+          <li>Problem: medical fit-out space is slow to fill in a soft market (~$${p.lease_sqft}/sq ft here).</li>
+          <li>Ask: ~${n(DATA.summary.econ_assumptions.clinic_sqft)} sq ft, long lease, fit-out allowance.</li>
+          <li>Offer: a 10–15-yr anchor tenant on publicly-funded rent; daily foot traffic for a pharmacy/lab.</li>
+        </ul>
       </div>
       <div class="ptile">
         <div class="pp">Retiring doctor</div>
-        <div class="pr"><span class="pl">Their problem</span>${p.est_orphaned_patients?n(p.est_orphaned_patients)+' of the patients here are on a doctor 65+ ':'Local doctors are ageing out '}— a practice that simply closes is worth nothing and leaves them exposed on continuity of care.</div>
-        <div class="pr"><span class="pl">What you need</span>A warm hand-over of the roster plus a few months of overlap to transfer records and relationships.</div>
-        <div class="pr"><span class="pl">Your offer</span>You keep their patients attached — protecting their legacy and their obligations — and structure the transition to pay them for the practice's goodwill.</div>
+        <ul class="pb">
+          <li>Problem: ≈${p.est_retiring_practices!=null?Math.round(p.est_retiring_practices):'—'} nearby practice(s) led by a 65+ doctor (${n(p.est_orphaned_patients)} patients) face closure with no successor.</li>
+          <li>Ask: a warm roster hand-over + a few months' overlap.</li>
+          <li>Offer: keep their patients attached; pay for the practice's goodwill.</li>
+        </ul>
       </div>
       <div class="ptile">
-        <div class="pp">Ontario Health Team</div>
-        <div class="pr"><span class="pl">Their problem</span>~${n(unr)} residents here aren't rostered to a family doctor${p.ed_rate!=null?' and avoidable ER use runs '+p.ed_rate+'/1k':''} — both things the Team is accountable for.</div>
-        <div class="pr"><span class="pl">What you need</span>${needsSlip?'Their endorsement (the permission slip) and sponsorship of the team-funding application.':'Their endorsement to add primary-care capacity here.'}</div>
-        <div class="pr"><span class="pl">Your offer</span>A new practice directly shrinks their unattached count and ER burden in a measured-need neighbourhood — squarely on their mandate.</div>
+        <div class="pp">Ontario Health Team<span class="pnote"> — the provincial body accountable for the region's care</span></div>
+        <ul class="pb">
+          <li>Problem: ~${n(unr)} residents unattached${p.ed_rate!=null?`; avoidable ER ${p.ed_rate}/1k`:''} — both on their scorecard.</li>
+          <li>Ask: endorsement to add capacity${needsSlip?' + sponsorship of the team-funding bid':''}.</li>
+          <li>Offer: fewer unattached residents, lower ER burden — directly on their mandate.</li>
+        </ul>
       </div>
     </div>
 
-    <div class="dsec">The money — a napkin P&amp;L you can edit</div>
-    <div class="eq ${ffsDefault?'ffs':''}">
+    <div class="dsec">The money — one clinic, one owner (editable)</div>
+    <div class="eq ${ffsDefault?'ffs':'cap'}">
+      <div class="billtab">
+        <button type="button" class="bt" data-bill="cap">Capitation</button>
+        <button type="button" class="bt" data-bill="ffs">Fee-for-service</button>
+        <button type="button" class="bt" data-bill="mix">Mixed</button>
+      </div>
+      <div class="eqctx">
+        <div class="ctxr"><input type="number" id="e_roster" value="${es.roster}"> patients × <input type="number" id="e_visits" value="${CI.v}" step="0.1"> visits/yr = <b id="v_totvis">—</b> visits/yr</div>
+        <div class="ctxr">one full-time doctor handles ≈<input type="number" id="e_percap" value="4200">/yr → clinic load <b id="v_load">—</b><span id="v_loadflag"></span></div>
+        <div class="ctxr">rates: capitation $<input type="number" id="e_cap" value="${p.avg_capitation}">/patient/yr · fee-for-service $<input type="number" id="e_fee" value="${CI.fee}">/visit<span class="bmix"> · enrolled <input type="number" id="e_enr" value="70">%</span></div>
+        <div class="ctxr intensity" id="v_intensity"></div>
+      </div>
       <div class="eqline"><div class="eqlab">Revenue</div>
-        <div class="eqf">
-          <div class="billtab"><button type="button" class="bt bcapsel" data-bill="cap">Capitation · per patient</button><button type="button" class="bt bffssel" data-bill="ffs">Fee-for-service · per visit</button></div>
-          <input type="number" id="e_roster" value="${es.roster}"> patients × <input type="number" id="e_prov" value="1" min="1"> provider(s)
-          <span class="bcap">× $<input type="number" id="e_cap" value="${p.avg_capitation}">/yr</span><span class="bffs">× <input type="number" id="e_visits" value="${CI.v}" step="0.1" min="0"> visits/yr × $<input type="number" id="e_fee" value="${CI.fee}">/visit</span>
-          <div class="intensity" id="v_intensity"></div>
-        </div>
-        <div class="eqv" id="v_rev"></div></div>
+        <div class="eqf" id="v_revf"></div><div class="eqv" id="v_rev"></div></div>
       <div class="eqline"><div class="eqlab">− Rent</div>
-        <div class="eqf">$<input type="number" id="e_lease" value="${p.lease_sqft}">/sq ft × <input type="number" id="e_sqft" value="${DATA.summary.econ_assumptions.clinic_sqft}"> sq ft <span class="eqh">(${p.lease_tier})</span></div>
+        <div class="eqf" title="All-in gross (rent + taxes/maintenance/insurance), Class B medical, scaled by local dwelling value. Verify locally.">$<input type="number" id="e_lease" value="${p.lease_sqft}">/sq ft × <input type="number" id="e_sqft" value="${DATA.summary.econ_assumptions.clinic_sqft}"> sq ft</div>
         <div class="eqv" id="v_rent"></div></div>
       <div class="eqline"><div class="eqlab">− Staff</div>
-        <div class="eqf"><span id="v_moacount">1</span> Medical Office Assistant(s) × $<input type="number" id="e_moa" value="${DATA.summary.econ_assumptions.moa_salary}">/yr <span class="eqh">(scaled to visit volume)</span>
-          <div class="caprow" id="v_capacity"></div></div>
+        <div class="eqf"><span id="v_moacount">1</span> assistant(s) × $<input type="number" id="e_moa" value="${DATA.summary.econ_assumptions.moa_salary}">/yr<div class="caprow" id="v_staffnote"></div></div>
         <div class="eqv" id="v_staff"></div></div>
+      <div class="eqline"><div class="eqlab">− Equipment & software</div>
+        <div class="eqf" title="EMR licence, exam-room equipment amortised over its life, clinical supplies.">$<input type="number" id="e_equip" value="18000">/yr <span class="eqh">(EMR, devices, supplies)</span></div>
+        <div class="eqv" id="v_equip"></div></div>
       <div class="eqline"><div class="eqlab">− Overhead</div>
-        <div class="eqf"><input type="number" id="e_oh" value="12">% of revenue <span class="eqh">(supplies, billing, admin)</span></div>
+        <div class="eqf"><input type="number" id="e_oh" value="8">% of revenue <span class="eqh">(billing, admin, utilities)</span></div>
         <div class="eqv" id="v_oh"></div></div>
-      <div class="eqline total"><div class="eqlab">= Your take-home / yr</div>
-        <div class="eqf" id="eqnote"></div>
+      <div class="eqline total"><div class="eqlab">= Your pre-tax take-home</div>
+        <div class="eqf">your pay — before personal income tax</div>
         <div class="eqv big" id="v_net"></div></div>
       <div class="eqcompare" id="v_cmp"></div>
-      <div class="note bcap" style="margin-top:8px">${DATA.summary.econ_assumptions.capitation_basis}</div>
-      <div class="note bffs" style="margin-top:8px">Fee-for-service: bill OHIP per visit (~$37 for a basic exam, more for fuller assessments). The ${'$'+CI.fee}/visit here is a rough blended average — swap in your own. No enrolment needed, but no capitation base or bonuses either.</div>
-      <div class="note">Lease: ${DATA.summary.econ_assumptions.lease_basis} Every figure is editable — change any number to pressure-test the deal.</div>
     </div>
 
     <div class="btnrow detailfoot">
-      <button class="btn" id="copyPitch">Copy pitch</button>
-      <button class="btn ghost" id="zoomHood">Zoom to map</button>
+      <button class="btn ghost" id="zoomHood">Zoom to this area on the map</button>
     </div>
   `;
   $('detail').classList.add('open');
@@ -811,54 +839,55 @@ function openDetail(p){
   const sl=findLayer(p.code);
   if(sl) showLabel(p,sl);
   hoodLayer.setStyle(styleHood);   // re-outline the selected neighbourhood
-  ['e_roster','e_cap','e_prov','e_lease','e_sqft','e_moa','e_oh','e_visits','e_fee'].forEach(id=>{const el=$(id); if(el)el.oninput=calcEst;});
+  ['e_roster','e_visits','e_percap','e_cap','e_fee','e_enr','e_lease','e_sqft','e_moa','e_equip','e_oh'].forEach(id=>{const el=$(id); if(el)el.oninput=calcEst;});
   $('detailBody').querySelectorAll('.billtab .bt').forEach(b=>b.onclick=()=>{
-    const eq=document.querySelector('.eq'); eq.classList.toggle('ffs', b.dataset.bill==='ffs'); calcEst();
+    const eq=document.querySelector('.eq'); eq.classList.remove('cap','ffs','mix'); eq.classList.add(b.dataset.bill); calcEst();
   });
   calcEst();
-  $('copyPitch').onclick=()=>navigator.clipboard&&navigator.clipboard.writeText(p.name+'\n\n'+p.pitch.join('\n\n'));
   $('zoomHood').onclick=()=>{const l=findLayer(p.code); if(l){map.fitBounds(l.getBounds(),{maxZoom:14,padding:[40,40]});}};
 }
 
 function calcEst(){
-  const roster=+$('e_roster').value, cap=+$('e_cap').value, prov=Math.max(1,+$('e_prov').value),
-    lease=+$('e_lease').value, sqft=+$('e_sqft').value, moa=+$('e_moa').value, oh=+$('e_oh').value,
-    visits=+$('e_visits').value, fee=+$('e_fee').value;
-  const eq=document.querySelector('.eq'); const ffs=eq&&eq.classList.contains('ffs');
-  const rev=ffs ? roster*visits*fee*prov : roster*cap*prov;
-  const CI=careIntensity(), f0=x=>'$'+Math.round(Math.abs(x)).toLocaleString();
-  const intel=$('v_intensity');
-  if(intel){
-    intel.innerHTML = ffs
-      ? `<b>${CI.labs.join(' + ')}</b> ≈ <b>${CI.v} visits/patient/yr</b>. Revenue scales with visit frequency.`
-      : `<b>${CI.labs.join(' + ')}</b> ≈ <b>${CI.v} visits/patient/yr</b>. Capitation pays per patient regardless of visits — a visit-heavy focus is more work per dollar. Switch to fee-for-service to let visits drive revenue.`;
-  }
-  const rent=lease*sqft;
-  // Visits drive your costs regardless of billing model: more throughput ⇒ more staff + provider capacity.
-  const visPerProv=4200, visPerMoa=4500;   // rough full-time clinical throughput, visits/yr (editable heuristics)
-  const totalVisits=Math.round(roster*visits*prov);
-  const moaCount=Math.max(1, Math.ceil(totalVisits/visPerMoa));   // support staff scales with visit volume
-  const staff=moa*moaCount;
-  const provNeeded=Math.max(1, Math.ceil(totalVisits/visPerProv));
-  const util=Math.round(totalVisits/(prov*visPerProv)*100);
-  const cap$=$('v_capacity');
-  if(cap$){
-    const over=provNeeded>prov;
-    cap$.innerHTML=`<b>Servicing load:</b> ≈<b>${totalVisits.toLocaleString()} visits/yr</b>. One provider handles ≈${visPerProv.toLocaleString()}; you need ≈<b>${provNeeded}</b>, have ${prov} (<b class="${over?'neg':'pos'}">${util}% loaded</b>)${over?` <span class="caphot">→ add a provider or shrink the panel</span>`:''}.`;
-  }
-  const overhead=Math.round(rev*(oh/100));
-  const net=rev-rent-staff-overhead;
-  const assoc=Math.round(rev*(DATA.summary.econ_assumptions.associate_split||0.7));
-  const perProv=Math.round(net/prov), delta=net-assoc;
+  const g=id=>{const el=$(id); return el?+el.value||0:0;};
+  const roster=g('e_roster'), visits=g('e_visits'), percap=Math.max(1,g('e_percap')),
+    cap=g('e_cap'), fee=g('e_fee'), enr=Math.min(100,Math.max(0,g('e_enr'))),
+    lease=g('e_lease'), sqft=g('e_sqft'), moa=g('e_moa'), equip=g('e_equip'), oh=g('e_oh');
+  const eq=document.querySelector('.eq');
+  const bill=eq&&eq.classList.contains('ffs')?'ffs':eq&&eq.classList.contains('mix')?'mix':'cap';
   const f=x=>'$'+Math.round(Math.abs(x)).toLocaleString();
+  // ---- explicit panel & capacity math (one clinic = one full-time doctor) ----
+  const totVis=Math.round(roster*visits);
+  const load=totVis/percap;
+  const over=load>1.02;
+  if($('v_totvis')) $('v_totvis').textContent=totVis.toLocaleString();
+  if($('v_load')){$('v_load').textContent=Math.round(load*100)+'%'; $('v_load').className=over?'neg':'pos';}
+  if($('v_loadflag')) $('v_loadflag').innerHTML=over?` <span class="caphot">— too big for one doctor; trim the roster</span>`:'';
+  // ---- revenue by billing model ----
+  let rev, revf;
+  if(bill==='ffs'){ rev=totVis*fee; revf=`${totVis.toLocaleString()} visits × ${f(fee)}/visit (fee-for-service)`; }
+  else if(bill==='mix'){
+    const encount=Math.round(roster*enr/100), ffsvis=Math.round(roster*(1-enr/100)*visits);
+    rev=encount*cap+ffsvis*fee;
+    revf=`${encount.toLocaleString()} enrolled × ${f(cap)} + ${ffsvis.toLocaleString()} walk-in visits × ${f(fee)}`;
+  } else { rev=roster*cap; revf=`${roster.toLocaleString()} enrolled × ${f(cap)}/yr (capitation)`; }
+  // ---- staff scales with visit volume ----
+  const visPerMoa=4500, moaCount=Math.max(1, Math.ceil(totVis/visPerMoa));
+  if($('v_staffnote')) $('v_staffnote').textContent=`1 assistant per ≈${visPerMoa.toLocaleString()} visits → ${moaCount}`;
+  const rent=lease*sqft, staff=moa*moaCount, overhead=Math.round(rev*oh/100), equipc=equip;
+  const net=rev-rent-staff-equipc-overhead;
+  // ---- care-mix note ----
+  const CI=careIntensity();
+  if($('v_intensity')) $('v_intensity').innerHTML=`care mix: <b>${CI.labs.join(' + ')}</b> ≈ ${CI.v} visits/patient/yr · $${CI.fee}/visit. ${bill==='cap'?'Capitation pays per patient, so visit frequency changes workload, not revenue.':'Revenue scales with visits here.'}`;
+  if($('v_revf')) $('v_revf').textContent=revf;
   $('v_rev').textContent=f(rev);
   $('v_rent').textContent='−'+f(rent);
   $('v_staff').textContent='−'+f(staff);
+  $('v_equip').textContent='−'+f(equipc);
   $('v_oh').textContent='−'+f(overhead);
   $('v_moacount').textContent=moaCount;
   const net$=$('v_net'); net$.textContent=(net<0?'−':'')+f(net); net$.className='eqv big '+(net>=0?'pos':'neg');
-  $('eqnote').textContent=prov>1?`≈ ${f(perProv)} per provider`:'';
-  $('v_cmp').innerHTML=`vs taking a 70/30 associate job (${f(assoc)}): <b class="${delta>=0?'pos':'neg'}">${delta>=0?'+':'−'}${f(delta)}/yr</b> by owning it.`;
+  const assoc=Math.round(rev*(DATA.summary.econ_assumptions.associate_split||0.7)), delta=net-assoc;
+  $('v_cmp').innerHTML=`This take-home <b>is</b> your pay (you don't draw a separate salary). vs a 70/30 associate job (${f(assoc)}): <b class="${delta>=0?'pos':'neg'}">${delta>=0?'+':'−'}${f(delta)}/yr</b> by owning it.`;
 }
 
 function findLayer(code){let found=null;hoodLayer.eachLayer(l=>{if(l.feature.properties.code===code)found=l;});return found;}
@@ -878,7 +907,8 @@ function renderTargets(){
       <div class="tgsub">${bits.join(' · ')}</div></li>`;}).join('');
   $('targets').innerHTML=`<li class="tghdr"><span>neighbourhood · the numbers behind it</span><span>score</span></li>`+t;
   $('targets').querySelectorAll('li[data-code]').forEach(li=>li.onclick=()=>{
-    const l=findLayer(li.dataset.code); if(l) openDetail(l.feature.properties);   // no auto-zoom
+    const l=findLayer(li.dataset.code);
+    if(l){ openDetail(l.feature.properties); map.fitBounds(l.getBounds(),{maxZoom:14,padding:[40,40]}); }  // click = jump there
   });
 }
 
@@ -894,7 +924,7 @@ async function init(){
   L.control.attribution({prefix:'Data: City of Toronto · Statistics Canada · Ontario Health · OCHPP/ICES'}).addTo(map);
   // base map: roads, water & labels (Esri gray canvas, keyless, theme-aware)
   L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${isDark()?'World_Dark_Gray_Base':'World_Light_Gray_Base'}/MapServer/tile/{z}/{y}/{x}`,
-    {maxZoom:16,attribution:'Tiles © Esri'}).addTo(map);
+    {maxZoom:16}).addTo(map);
   hoodLayer=L.geoJSON(hoods,{style:styleHood,onEachFeature:(f,l)=>{
     const p=f.properties;
     l.bindTooltip(()=>`<b>${p.name}</b><br>fit ${optScore(p)} · ${fmtK(unrostered(p))} un-rostered`,{sticky:true});
@@ -902,6 +932,17 @@ async function init(){
     l.on('mouseover',()=>l.setStyle({weight:2.4}));
     l.on('mouseout',()=>hoodLayer.resetStyle(l));
   }}).addTo(map);
+
+  // ---- real facilities layered onto the map (so they needn't be listed per-hood) ----
+  const facLayer=(list,style,pfx)=>L.layerGroup((list||[]).filter(x=>x.lat&&x.lon).map(x=>
+    L.circleMarker([x.lat,x.lon],style).bindTooltip(pfx+(x.name||'—'),{direction:'top'})));
+  const hospLayer=facLayer(facilities.facilities.filter(x=>x.kind==='hospital'),
+    {radius:5,color:'#ff7a5c',weight:1.4,fillColor:'#ff7a5c',fillOpacity:.55},'🏥 Hospital: ');
+  const womenLayer=facLayer(facilities.women_supply,
+    {radius:5,color:'#d07bff',weight:1.4,fillColor:'#d07bff',fillOpacity:.65},"♀ Women's-health clinic: ");
+  hospLayer.addTo(map); womenLayer.addTo(map);
+  L.control.layers(null,{'🏥 Hospitals (competition / referral)':hospLayer,"♀ Women's-health clinics":womenLayer},
+    {collapsed:false,position:'topright'}).addTo(map);
   const rw=(document.getElementById('rail')||{}).offsetWidth||360;
   map.fitBounds(hoodLayer.getBounds(),{paddingTopLeft:[rw+20,24],paddingBottomRight:[24,24]});
   renderDesigner();
@@ -910,6 +951,11 @@ async function init(){
   refresh();
   dragLegend();
   $('spin').style.display='none';
+  // default view: show the left list AND open the #1-ranked neighbourhood on the right,
+  // so a first-time reader doesn't miss it by not knowing to click.
+  $('rail').classList.add('open');
+  const first=$('targets').querySelector('li[data-code]');
+  if(first){const l=findLayer(first.dataset.code); if(l) openDetail(l.feature.properties);}
 }
 
 // make the map legend free-draggable (it floats over the map)
