@@ -76,6 +76,8 @@ header .tag{font-size:12px;color:var(--muted)}
 .legend .bar{height:10px;border-radius:6px;margin:6px 0 4px}
 .legend .ends{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
 .legend .ft{font-size:10px;color:var(--muted);margin-top:3px}
+.segbtn{flex:1;font-size:11px;padding:4px 6px;border:1px solid var(--line);background:var(--panel2);color:var(--muted);border-radius:7px}
+.segbtn.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
 .hint{left:12px;top:12px;font-size:12px;color:var(--muted);max-width:280px}
 
 /* click readout */
@@ -134,6 +136,10 @@ header .tag{font-size:12px;color:var(--muted)}
         <div class="bar" id="legendBar"></div>
         <div class="ends" id="legendEnds"></div>
         <div class="ft" id="legendFoot"></div>
+        <div id="shadeToggle" style="display:flex;gap:4px;margin-top:7px">
+          <button class="segbtn on" data-shade="rank">Shade by rank</button>
+          <button class="segbtn" data-shade="value">Actual value</button>
+        </div>
       </div>
       <div id="spin"><div class="sp"></div></div>
     </div>
@@ -169,41 +175,41 @@ const fmtSigned=v=>v==null?'–':(v>0?'+':'')+v;
 
 const MEASURES=[
  {k:'pop',cat:'Demand',lab:'Residents',get:p=>p.pop,fmt:fmtInt,desc:'Total population. Raw market size.',src:'2021 Census'},
- {k:'senior_pct',cat:'Demand',lab:'Seniors 65+',get:p=>p.senior_pct,fmt:fmtPct,desc:'Share aged 65+. Older populations rely most on a family doctor.',src:'2021 Census'},
+ {k:'senior_pct',cat:'Demand',lab:'Seniors 65 and over',get:p=>p.senior_pct,fmt:fmtPct,desc:'Share aged 65 and over. Older populations rely most on a family doctor.',src:'2021 Census'},
  {k:'newcomer_pct',cat:'Demand',lab:'Recent immigrants',get:p=>p.newcomer_pct,fmt:fmtPct,desc:'Newcomers 2016–21. Disproportionately without a family doctor.',src:'2021 Census'},
- {k:'lowincome_pct',cat:'Demand',lab:'Low income (LIM-AT)',get:p=>p.lowincome_pct,fmt:fmtPct,desc:'Low-income prevalence. Higher health need, often lower access.',src:'2021 Census'},
- {k:'unrostered',cat:'Demand',lab:'Un-rostered patients',get:p=>p.enrol_rate_pct==null?null:Math.round(100-p.enrol_rate_pct),fmt:fmtPct,desc:'% NOT formally enrolled with a family doctor. The raw unattached-demand signal.',src:'OCHPP / ICES 2024 · measured'},
- {k:'pct_on_65plus_doc',cat:'Demand',lab:'Enrolled with a 65+ doctor',get:p=>p.pct_on_65plus_doc,fmt:fmtPct,desc:'% of enrolled patients whose family doctor is 65+. Retirement / orphaning exposure.',src:'OCHPP / ICES 2024 · measured'},
- {k:'est_orphaned_patients',cat:'Demand',lab:'Patients on a 65+ doctor (count)',get:p=>p.est_orphaned_patients,fmt:fmtInt,desc:'Headcount of enrolled patients whose doctor is 65+ — the orphaning pipeline, in people.',src:'OCHPP / ICES 2024 · measured'},
- {k:'ed_rate',cat:'Demand',lab:'ER visits per 1,000',get:p=>p.ed_rate,fmt:fmtRate,desc:'Emergency-department visits per capita. High = unmet primary-care access.',src:'OCHPP / ICES 2023–25 · measured'},
- {k:'ed_trend',cat:'Demand',lab:'ER-visit trend (diverging)',get:p=>p.ed_trend,fmt:fmtSigned,div:true,desc:'Change in ER use 2021-23 → 2023-25. Red = rising (worse), green = falling (better).',src:'OCHPP / ICES · measured'},
- {k:'mover_rate_5yr',cat:'Demand',lab:'Movers (last 5 yrs)',get:p=>p.mover_rate_5yr,fmt:fmtPct,desc:'Share who changed address in 5 years. Population turnover / transience.',src:'2021 Census'},
- {k:'repro_pop',cat:'Demand',lab:'Women’s-health base (15–49)',get:p=>p.repro_pop,fmt:fmtInt,desc:'Reproductive-age population (age proxy; source has no sex split). Women’s-health / maternity demand.',src:'2021 Census'},
- {k:'active_pop',cat:'Demand',lab:'Sports-med base (15–44)',get:p=>p.active_pop,fmt:fmtInt,desc:'Active-age population. Sports-medicine demand base.',src:'2021 Census'},
+ {k:'lowincome_pct',cat:'Demand',lab:'Low income',get:p=>p.lowincome_pct,fmt:fmtPct,desc:'Low-income prevalence (Low-Income Measure, After-Tax). Higher health need, often lower access.',src:'2021 Census'},
+ {k:'unrostered',cat:'Demand',lab:'Un-rostered patients',get:p=>p.enrol_rate_pct==null?null:Math.round(100-p.enrol_rate_pct),fmt:fmtPct,desc:'Share NOT formally enrolled with a family doctor. The raw unattached-demand signal.',src:'Ontario Community Health Profiles Partnership / ICES 2024 · measured'},
+ {k:'pct_on_65plus_doc',cat:'Demand',lab:'Enrolled with a doctor aged 65 and over',get:p=>p.pct_on_65plus_doc,fmt:fmtPct,desc:'Share of enrolled patients whose family doctor is 65 or older. Retirement / orphaning exposure.',src:'Ontario Community Health Profiles Partnership / ICES 2024 · measured'},
+ {k:'est_orphaned_patients',cat:'Demand',lab:'Patients on a doctor aged 65 and over (count)',get:p=>p.est_orphaned_patients,fmt:fmtInt,desc:'Headcount of enrolled patients whose doctor is 65 or older — the orphaning pipeline, in people.',src:'Ontario Community Health Profiles Partnership / ICES 2024 · measured'},
+ {k:'ed_rate',cat:'Demand',lab:'Emergency-room visits per 1,000',get:p=>p.ed_rate,fmt:fmtRate,desc:'Emergency-department visits per capita. High = unmet primary-care access.',src:'Ontario Community Health Profiles Partnership / ICES 2023–25 · measured'},
+ {k:'ed_trend',cat:'Demand',lab:'Emergency-room-visit trend',get:p=>p.ed_trend,fmt:fmtSigned,div:true,desc:'Change in emergency-room use 2021-23 → 2023-25. Red = rising (worse), green = falling (better).',src:'Ontario Community Health Profiles Partnership / ICES · measured'},
+ {k:'mover_rate_5yr',cat:'Demand',lab:'Movers (last 5 years)',get:p=>p.mover_rate_5yr,fmt:fmtPct,desc:'Share who changed address in 5 years. Population turnover / transience.',src:'2021 Census'},
+ {k:'repro_pop',cat:'Demand',lab:'Women’s-health base (ages 15–49)',get:p=>p.repro_pop,fmt:fmtInt,desc:'Reproductive-age population (age proxy; source has no sex split). Women’s-health / maternity demand.',src:'2021 Census'},
+ {k:'active_pop',cat:'Demand',lab:'Sports-medicine base (ages 15–44)',get:p=>p.active_pop,fmt:fmtInt,desc:'Active-age population. Sports-medicine demand base.',src:'2021 Census'},
 
  {k:'new_dwellings',cat:'Future demand',lab:'New homes in permits',get:p=>p.new_dwellings,fmt:fmtInt,desc:'Net new dwelling units from active building permits (2019+), geocoded. Where future residents arrive.',src:'City permits + address points'},
 
- {k:'team_near',cat:'Supply & access',lab:'Team clinics ≤2km',get:p=>p.team_near,fmt:fmtInt,desc:'Funded team clinics (FHT/CHC/NP-led) within 2km. Existing infrastructure to join.',src:'Ontario Health'},
- {k:'fp_within_5km',cat:'Supply & access',lab:'Family practices ≤5km',get:p=>p.fp_within_5km,fmt:fmtInt,desc:'Observed family-practice points within 5km (OSM + teams). FHO+ assembly needs ≥6.',src:'OSM + Ontario Health'},
- {k:'offices_in_hood',cat:'Supply & access',lab:'Doctor offices in area',get:p=>p.offices_in_hood,fmt:fmtInt,desc:'Observed doctor offices physically inside the neighbourhood (OSM).',src:'OpenStreetMap'},
- {k:'walkins_3km',cat:'Supply & access',lab:'Walk-in clinics ≤3km',get:p=>p.walkins_3km,fmt:fmtInt,desc:'Walk-in / urgent clinics within 3km (OSM). Continuity-penalty competition.',src:'OpenStreetMap'},
+ {k:'team_near',cat:'Supply & access',lab:'Team clinics within 2km',get:p=>p.team_near,fmt:fmtInt,desc:'Funded team clinics (Family Health Teams, Community Health Centres, nurse-practitioner-led clinics) within 2km. Existing infrastructure to join.',src:'Ontario Health'},
+ {k:'fp_within_5km',cat:'Supply & access',lab:'Family practices within 5km',get:p=>p.fp_within_5km,fmt:fmtInt,desc:'Observed family-practice points within 5km. A Family Health Organization (the main group capitation model) needs at least 6.',src:'OpenStreetMap + Ontario Health'},
+ {k:'offices_in_hood',cat:'Supply & access',lab:'Doctor offices in area',get:p=>p.offices_in_hood,fmt:fmtInt,desc:'Observed doctor offices physically inside the neighbourhood.',src:'OpenStreetMap'},
+ {k:'walkins_3km',cat:'Supply & access',lab:'Walk-in clinics within 3km',get:p=>p.walkins_3km,fmt:fmtInt,desc:'Walk-in / urgent clinics within 3km. Competition that can trigger the continuity-of-care penalty.',src:'OpenStreetMap'},
 
- {k:'avg_capitation',cat:'Economics & context',lab:'$/patient (age-adjusted)',get:p=>p.avg_capitation,fmt:fmtMoney,desc:'Capitation revenue per rostered patient from the local age mix × OMA/MOH grid.',src:'OMA/MOH grid × Census'},
- {k:'pct_pre1980',cat:'Economics & context',lab:'Housing built pre-1980',get:p=>p.pct_pre1980,fmt:fmtPct,desc:'Share of housing built before 1980. Established area ≈ longer-tenured practices.',src:'2021 Census'},
+ {k:'avg_capitation',cat:'Economics & context',lab:'$ per patient (age-adjusted)',get:p=>p.avg_capitation,fmt:fmtMoney,desc:'Yearly government payment per enrolled patient, from the local age mix × the Ontario Medical Association / Ministry of Health rate grid.',src:'Ontario Medical Association / Ministry of Health × Census'},
+ {k:'pct_pre1980',cat:'Economics & context',lab:'Housing built before 1980',get:p=>p.pct_pre1980,fmt:fmtPct,desc:'Share of housing built before 1980. Established area ≈ longer-tenured practices.',src:'2021 Census'},
 ];
 
 // overlays are wired after data loads (point layers + boundaries)
 const OVERLAY_DEFS=[
  {id:'fht',cat:'Supply',c:'#0d9488',lab:'Family Health Teams',desc:'Funded physician-led team clinics.',src:'Ontario Health',arr:d=>d.facilities.facilities.filter(x=>x.kind==='fht')},
  {id:'chc',cat:'Supply',c:'#2563eb',lab:'Community Health Centres',desc:'Salaried team clinics for high-need populations.',src:'Ontario Health',arr:d=>d.facilities.facilities.filter(x=>x.kind==='chc')},
- {id:'nplc',cat:'Supply',c:'#9333ea',lab:'NP-Led Clinics',desc:'Nurse-practitioner-led clinics.',src:'Ontario Health',arr:d=>d.facilities.facilities.filter(x=>x.kind==='nplc')},
- {id:'hospital',cat:'Supply',c:'#64748b',lab:'Hospitals',desc:'Hospital sites (drive OHT hospital-dominance).',src:'Ontario Health',arr:d=>d.facilities.facilities.filter(x=>x.kind==='hospital')},
+ {id:'nplc',cat:'Supply',c:'#9333ea',lab:'Nurse-Practitioner-Led Clinics',desc:'Clinics led by nurse practitioners.',src:'Ontario Health',arr:d=>d.facilities.facilities.filter(x=>x.kind==='nplc')},
+ {id:'hospital',cat:'Supply',c:'#64748b',lab:'Hospitals',desc:'Hospital sites (make a local Ontario Health Team hospital-dominated, which is harder to win over).',src:'Ontario Health',arr:d=>d.facilities.facilities.filter(x=>x.kind==='hospital')},
  {id:'offices',cat:'Supply',c:'#0891b2',lab:'Doctor offices',desc:'Family-practice / doctor offices.',src:'OpenStreetMap',arr:d=>d.facilities.osm_offices},
  {id:'walkins',cat:'Supply',c:'#e11d48',lab:'Walk-in / clinics',desc:'Walk-in & general clinics (outside-use competition).',src:'OpenStreetMap',arr:d=>d.facilities.osm_walkins},
  {id:'women',cat:'Supply',c:'#db2777',lab:'Women’s-health clinics',desc:'Gynaecology / obstetrics / midwifery.',src:'OpenStreetMap',arr:d=>d.facilities.women_supply},
  {id:'sports',cat:'Supply',c:'#ea580c',lab:'Physio / sports-med',desc:'Physiotherapy & sports-medicine.',src:'OpenStreetMap',arr:d=>d.facilities.sports_supply},
  {id:'fitness',cat:'Supply',c:'#d97706',lab:'Gyms / sports facilities',desc:'Athletic / injury-origin sites (sports-demand proxy).',src:'OpenStreetMap',arr:d=>d.facilities.fitness},
- {id:'ltc',cat:'Supply',c:'#92400e',lab:'Long-term-care homes',desc:'LTC homes — concentrated elderly demand.',src:'Ontario Health',arr:d=>d.facilities.ltc},
+ {id:'ltc',cat:'Supply',c:'#92400e',lab:'Long-term-care homes',desc:'Long-term-care homes — concentrated elderly demand.',src:'Ontario Health',arr:d=>d.facilities.ltc},
 ];
 
 let DATA={}, map, hoodLayer, overlayLayers={}, subLayer, active=null;
@@ -238,8 +244,8 @@ function renderChecklist(){
   oh+=`<div class="cathdr ${catClass('Governance')}"><span class="catdot"></span>Governance — boundaries</div>`;
   oh+=`<div class="item ov" data-id="subs">
       <div class="box"><svg viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3"/></svg></div>
-      <div class="txt"><div class="lab"><span class="swatch" style="background:#6366f1"></span>LHIN sub-regions</div>
-      <div class="desc">The planning zones that gate IPCT funding — the OHT “permission-slip” geography.</div><div class="src">Ontario Health</div></div></div>`;
+      <div class="txt"><div class="lab"><span class="swatch" style="background:#6366f1"></span>Health-planning sub-regions</div>
+      <div class="desc">The zones that gate Interprofessional Primary Care Team funding — the Ontario Health Team “permission-slip” geography (Local Health Integration Network sub-regions).</div><div class="src">Ontario Health</div></div></div>`;
   $('overlays').innerHTML=oh;
   document.querySelectorAll('.ov').forEach(el=>el.onclick=()=>toggleOverlay(el.dataset.id,el));
 }
@@ -249,18 +255,24 @@ function measScale(m){
   DATA.hoods.features.forEach(f=>{const v=m.get(f.properties); if(v!=null){mn=Math.min(mn,v);mx=Math.max(mx,v);}});
   return {mn,mx};
 }
-let SCALE={mn:0,mx:1}, SPAN=200, RANKS={};
+let SCALE={mn:0,mx:1}, SPAN=200, RANKS={}, SHADE='rank';
+function seqT(p){
+  const v=active.get(p); if(v==null) return null;
+  if(SHADE==='value') return (v-SCALE.mn)/((SCALE.mx-SCALE.mn)||1);  // true magnitude
+  return RANKS[p.code]!=null?RANKS[p.code]:0;                         // even spread by rank
+}
 function styleHood(f){
   const p=f.properties;
   let fill='#cbd5e1', op=0.15;
   if(active){
     const v=active.get(p);
     if(v!=null){ op=0.82;
-      fill = active.div ? divColor(v,SPAN) : rampColor(RANKS[p.code]!=null?RANKS[p.code]:0);
+      fill = active.div ? divColor(v,SPAN) : rampColor(seqT(p));
     } else op=0.07;
   } else op=0.35;
   return {fillColor:fill,fillOpacity:op,color:isDark()?'#2a3a53':'#c8d2de',weight:0.6,opacity:0.7};
 }
+function setShade(m){SHADE=m;document.querySelectorAll('.segbtn').forEach(b=>b.classList.toggle('on',b.dataset.shade===m));if(active&&!active.div){hoodLayer.setStyle(styleHood);$('legendFoot').textContent=(m==='value'?'shaded by actual value · ':'shaded by rank · ')+'raw values in tooltip · '+active.src;}}
 
 function selectMeasure(k){
   active=MEASURES.find(m=>m.k===k);
@@ -276,14 +288,15 @@ function selectMeasure(k){
   // legend
   $('legend').style.display='block'; $('hint').style.display='none';
   $('legendTitle').textContent=active.lab;
+  $('shadeToggle').style.display=active.div?'none':'flex';
   if(active.div){
     $('legendBar').style.background='linear-gradient(90deg,rgb(22,163,74),rgb(148,163,184),rgb(220,38,38))';
     $('legendEnds').innerHTML='<span>▼ '+(-SPAN|0)+'</span><span>0</span><span>▲ +'+(SPAN|0)+'</span>';
-    $('legendFoot').textContent='change in '+active.lab.toLowerCase();
+    $('legendFoot').textContent='change (two-colour): red rising, green falling · '+active.src;
   } else {
     $('legendBar').style.background='linear-gradient(90deg,'+rampStops().join(',')+')';
     $('legendEnds').innerHTML='<span>'+active.fmt(SCALE.mn)+'</span><span>'+active.fmt(SCALE.mx)+'</span>';
-    $('legendFoot').textContent='shaded by rank · raw values in tooltip · '+active.src;
+    $('legendFoot').textContent=(SHADE==='value'?'shaded by actual value · ':'shaded by rank · ')+'raw values in tooltip · '+active.src;
   }
 }
 
@@ -319,7 +332,7 @@ async function init(){
   $('tag').textContent=`${hoods.features.length} neighbourhoods · ${Object.keys(summary.sources).length} open datasets`;
 
   map=L.map('map',{zoomControl:true,attributionControl:false,minZoom:10,maxZoom:16}).setView([43.72,-79.38],11);
-  L.control.attribution({prefix:'Data: City of Toronto · StatCan · Ontario Health · OCHPP/ICES · OSM'}).addTo(map);
+  L.control.attribution({prefix:'Data: City of Toronto · Statistics Canada · Ontario Health · Ontario Community Health Profiles Partnership / ICES · OpenStreetMap'}).addTo(map);
 
   hoodLayer=L.geoJSON(hoods,{style:styleHood,onEachFeature:(f,l)=>{
     l.on('click',()=>openReadout(f.properties));
@@ -338,6 +351,7 @@ async function init(){
   subLayer=L.geoJSON(subs,{style:{color:'#6366f1',weight:1.6,fill:false,dashArray:'5 4'},onEachFeature:(f,l)=>l.bindTooltip(`<b>${f.properties.name}</b>`,{sticky:true})});
 
   renderChecklist(); renderSources();
+  document.querySelectorAll('.segbtn').forEach(b=>b.onclick=()=>setShade(b.dataset.shade));
   selectMeasure('unrostered');   // sensible default: the raw unattached-demand signal
   $('spin').style.display='none';
 }

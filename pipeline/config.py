@@ -45,7 +45,7 @@ SOURCES = {
     "inspire": dict(
         file="inspire_ontario.xlsx",
         label="Primary Care Data Reports — patient characteristics by attachment (Ontario)",
-        org="INSPIRE-PHC",
+        org="INSPIRE Primary Health Care (INSPIRE-PHC)",
         vintage="2026-04-16",
         url="https://inspire-phc.org/primary-care-data-reports/",
     ),
@@ -59,14 +59,14 @@ SOURCES = {
     "osm": dict(
         file="osm_health.json",
         label="Doctor offices, clinics & walk-ins (OpenStreetMap)",
-        org="OpenStreetMap contributors (ODbL)",
+        org="OpenStreetMap contributors (Open Database Licence)",
         vintage=BUILD_DATE,
         url="https://www.openstreetmap.org/",
     ),
     "ochpp": dict(
         file="ochpp_enrol65.xlsx",
         label="People formally enrolled & % attached to a family physician aged 65+, by neighbourhood (MEASURED)",
-        org="Ontario Community Health Profiles Partnership (ICES / CAPE)",
+        org="Ontario Community Health Profiles Partnership (ICES / Client Agency Program Enrolment)",
         vintage="2024-03-31",
         url="https://www.ontariohealthprofiles.ca/",
     ),
