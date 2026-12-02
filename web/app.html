@@ -167,8 +167,8 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
         <h3>Toronto — the opportunity</h3>
         <div class="tiles">
           <div class="tile"><div class="v num" id="s_pop">–</div><div class="k">residents</div><div class="src">2021 Census</div></div>
-          <div class="tile"><div class="v num" id="s_ret">–</div><div class="k">solo practices winding down (5 yr est.)</div><div class="src">ICES rate × census</div></div>
-          <div class="tile"><div class="v num" id="s_orph">–</div><div class="k">patients at risk of orphaning</div><div class="src">derived</div></div>
+          <div class="tile"><div class="v num" id="s_ret">–</div><div class="k">family practices winding down (5 yr)</div><div class="src">OCHPP 2024 · measured</div></div>
+          <div class="tile"><div class="v num" id="s_orph">–</div><div class="k">patients with a doctor 65+ (at risk)</div><div class="src">OCHPP 2024 · measured</div></div>
           <div class="tile"><div class="v num" id="s_tierA">–</div><div class="k">Tier A target neighbourhoods</div><div class="src">this tool</div></div>
         </div>
       </div>
@@ -178,7 +178,8 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
         <select id="metric">
           <option value="opportunity_score">Overall opportunity</option>
           <option value="need_score">Access need / demand</option>
-          <option value="retirement_score">Retiring-practice supply</option>
+          <option value="retirement_score">Retiring-practice supply (measured)</option>
+          <option value="attachment_gap_score">Un-rostered patients / attachment gap (measured)</option>
           <option value="stepin_score">Ease of stepping in (team / FHO+)</option>
           <option value="continuity_score">Walk-in defensibility</option>
           <option value="oht_winnability_score">OHT permission-slip winnability</option>
@@ -298,7 +299,8 @@ function refresh(){
   let n=0; hoodLayer.eachLayer(l=>{ if(visible(l.feature.properties)) n++; });
   $('countpill').textContent=`${n} neighbourhoods shown`;
   const names={opportunity_score:'Overall opportunity',need_score:'Access need / demand',
-    retirement_score:'Retiring-practice supply',stepin_score:'Ease of stepping in',
+    retirement_score:'Retiring-practice supply',attachment_gap_score:'Un-rostered / attachment gap',
+    stepin_score:'Ease of stepping in',
     continuity_score:'Walk-in defensibility',oht_winnability_score:'OHT winnability',
     women_health_score:"Women's-health demand gap",sports_med_score:'Sports-medicine demand gap'};
   $('legendTitle').textContent=names[$('metric').value];
@@ -321,7 +323,8 @@ function openDetail(p){
 
     ${scoreBar('Overall opportunity',p.opportunity_score)}
     ${scoreBar('Access need / demand',p.need_score)}
-    ${scoreBar('Retiring-practice supply (take over)',p.retirement_score, '~'+p.est_retiring_practices+' practices')}
+    ${scoreBar('Retiring-practice supply (take over)',p.retirement_score, (p.retirement_measured?'◉ '+p.pct_on_65plus_doc+'% on 65+ doc · ':'')+p.est_orphaned_patients.toLocaleString()+' at risk')}
+    ${scoreBar('Un-rostered patients (attachment gap)',p.attachment_gap_score, (p.enrol_rate_pct!=null?p.enrol_rate_pct+'% enrolled':'—'))}
     ${scoreBar('Ease of stepping in',p.stepin_score, p.cluster_feasible?'FHO+ ok':(p.team_near+' teams ≤2km'))}
     ${scoreBar('Walk-in defensibility',p.continuity_score, p.walkin_risk_band==='unknown'?'(no data)':p.walkins_3km+' walk-ins · '+p.walkin_risk_band)}
     ${scoreBar('OHT permission-slip winnability',win)}
@@ -409,7 +412,8 @@ function renderSources(){
   for(const k in s){html+=`<li><b>${s[k].label}</b> — ${s[k].org}, ${s[k].vintage}. <a href="${s[k].url}" target="_blank" rel="noopener">source</a></li>`;}
   html+='</ul>';
   html+=`<p class="flagwarn">Honest limits:</p><ul style="padding-left:16px">
-    <li>Ontario publishes <b>no open per-doctor age data</b>, and physician age by area isn't released (INSPIRE/OPHRDC don't publish it openly; CPSO bulk data is by-request and not for commercial use). Retiring-practice counts are <b>estimates</b>: the published provincial rate (ICES: ${Math.round(DATA.summary.retirement_assumptions.pct_fps_65plus*100)}% of family doctors are 65+) distributed by <b>real observed practice locations (OSM) + population</b> — deliberately <b>not</b> by resident age, since older residents don't reliably mean older doctors. Not a list of named doctors.</li>
+    <li><b>Retiring-practice supply is now MEASURED</b>, not estimated: OCHPP/ICES publishes, per neighbourhood (2024), the count and % of formally-enrolled patients whose family physician is aged 65+. That is the real orphaning pipeline. (We still don't have individual named doctors — CPSO bulk data is by-request and not for commercial use — but we no longer need the provincial-rate proxy; it's only a fallback if a neighbourhood lacks an OCHPP value.)</li>
+    <li><b>Attachment gap</b> uses the measured OCHPP formal-enrolment rate per neighbourhood; the un-rostered share includes some fee-for-service-attached patients, so read it as "where roster homes are scarce," a directional demand signal.</li>
     <li>“OHT boundaries” are drawn as <b>LHIN sub-regions</b> (the published planning geography); true OHT catchments are membership-based.</li>
     <li>The Ministry’s priority-postal-code list isn’t open — “need” is our estimate from census (seniors, newcomers, low income, population vs existing team supply).</li>
     <li>OHT winnability follows the published <b>IPCT call</b> criteria (attachment of unattached patients is the dominant, OHT-gated factor) with hospital-anchored politics as friction — but each OHT runs its own ranking, so confirm with the local decision framework.</li>

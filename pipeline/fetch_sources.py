@@ -43,6 +43,12 @@ def inspire():
         "Patient-characteristics-by-attachment-ONTARIO-2026APR16.xlsx", "inspire_ontario.xlsx")
 
 
+def ochpp():
+    print("OCHPP (measured enrolment + % attached to 65+ physician)…")
+    get("https://www.ontariohealthprofiles.ca/loaddataON/PC/"
+        "PeopleEnrol_PEMphys65pl_2024_TOR_v1.2.xlsx", "ochpp_enrol65.xlsx")
+
+
 def ontario_health_layers():
     print("Ontario Health geographies…")
     base = ("https://services1.arcgis.com/OBvHfLiZxz5bHYrq/arcgis/rest/services/"
@@ -92,6 +98,7 @@ def openstreetmap():
 if __name__ == "__main__":
     toronto_boundaries_and_census()
     inspire()
+    ochpp()
     ontario_health_layers()
     openstreetmap()
     print("Done. Now run: python pipeline/build.py")

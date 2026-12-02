@@ -25,7 +25,8 @@ a clinic-builder actually faces:
 | Signal | Plain meaning | Built from (real data) |
 |---|---|---|
 | **Access need / demand** | Where are the underserved patients? | 2021 Census: seniors, newcomers, low-income, population vs existing team supply |
-| **Retiring-practice supply** | How many solo practices are winding down to take over? | Census population × published provincial rate that ~13–15% of family doctors are 65+ (ICES/INSPIRE), + observed solo offices (OSM) |
+| **Retiring-practice supply** | How many practices are winding down to take over? | **MEASURED** per neighbourhood (OCHPP/ICES, 2024): the count & % of formally-enrolled patients whose family physician is aged 65+ |
+| **Un-rostered / attachment gap** | Where are patients without a roster home? | **MEASURED** per neighbourhood (OCHPP, 2024): formal-enrolment rate vs population |
 | **Ease of stepping in** | Can you join a funded team or an FHO+ instead of going solo? | Ontario Health Family Health Team / CHC / NP-Led Clinic locations + OSM family-practice points within 5 km |
 | **Walk-in defensibility** | Will nearby walk-ins poach your rostered patients (the up-to-15% clawback)? | OpenStreetMap clinic / walk-in points within 3 km |
 | **OHT permission-slip winnability** | Will the local Ontario Health Team endorse your funding bid? | LHIN sub-region geography + the published IPCT scoring criteria (unattached-patient attachment, OHT gating) − hospital-dominance friction |
@@ -34,14 +35,13 @@ a clinic-builder actually faces:
 Each neighbourhood gets a **Tier A/B/C** label and an **auto-written pitch** in
 plain English, assembled from its own real numbers.
 
-> **The one honest limit, up front:** the US tool's strongest signal — a hard,
-> per-doctor *billing decline* — has no open Canadian equivalent, and CPSO's
-> register is a token-protected portal whose bulk data is by-request and
-> explicitly **not released for commercial purposes**. So "retiring-practice
-> supply" is an *estimate* anchored to published provincial rates, not a list of
-> named doctors. The map, the demand analysis, the supply/competition picture,
-> the walk-in risk, and the economics are all real; only the aging-doctor column
-> is a proxy — and the UI says so.
+> **The one honest limit, up front:** we still can't see *named* retiring
+> doctors — CPSO's register is a token-protected portal whose bulk data is
+> by-request and explicitly **not released for commercial purposes**. But the
+> retirement *signal* is no longer a proxy: OCHPP/ICES publishes, per
+> neighbourhood (2024), the measured count and % of enrolled patients whose
+> family physician is aged 65+ — the real orphaning pipeline. The provincial-rate
+> estimate remains only as a fallback for any neighbourhood without an OCHPP value.
 
 ---
 
@@ -70,7 +70,8 @@ small pre-computed JSON; the website is HTML + vanilla JS + Leaflet.
 - **City of Toronto Open Data** — 158-neighbourhood boundaries + 2021 Census profiles
 - **Statistics Canada** (2021 Census, via the City profiles) — population & demographics
 - **Ontario Health** — Family Health Teams, Community Health Centres, NP-Led Clinics, hospitals, LHIN sub-regions ([ArcGIS item](https://www.arcgis.com/home/item.html?id=96f051bb86754ff3aa8d121bbe6b2685))
-- **INSPIRE-PHC** — primary-care attachment report (provincial anchor for the 65+-physician rate)
+- **OCHPP (Ontario Community Health Profiles Partnership / ICES)** — measured per-neighbourhood formal enrolment and % of patients attached to a family physician aged 65+ (2024)
+- **INSPIRE-PHC** — primary-care attachment report (provincial context)
 - **OpenStreetMap** — doctor offices, clinics & walk-ins (ODbL)
 - **OMA / MOH** — capitation base rate; **Ontario Health IPCT call** — winnability criteria
 

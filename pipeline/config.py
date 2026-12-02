@@ -63,6 +63,13 @@ SOURCES = {
         vintage=BUILD_DATE,
         url="https://www.openstreetmap.org/",
     ),
+    "ochpp": dict(
+        file="ochpp_enrol65.xlsx",
+        label="People formally enrolled & % attached to a family physician aged 65+, by neighbourhood (MEASURED)",
+        org="Ontario Community Health Profiles Partnership (ICES / CAPE)",
+        vintage="2024-03-31",
+        url="https://www.ontariohealthprofiles.ca/",
+    ),
 }
 
 # ----------------------------------------------------------------------------
@@ -88,11 +95,15 @@ CORE = dict(lat=43.6532, lon=-79.3832)  # roughly Yonge & Queen / downtown core
 #   ICES / INSPIRE-PHC: 1,742,601 Ontarians (15.5%) were attached to a family
 #   physician aged 65+ by 2022; ~13.9% of comprehensive FPs were 65+ (2019).
 RETIREMENT = dict(
-    pct_fps_65plus=0.139,          # share of comprehensive FPs aged 65+ (ICES 2019)
-    pct_patients_on_65plus=0.155,  # share of patients attached to a 65+ FP (2022)
+    pct_fps_65plus=0.139,          # share of comprehensive FPs aged 65+ (ICES 2019) — fallback only
+    pct_patients_on_65plus=0.155,  # share of patients attached to a 65+ FP (2022) — provincial
     avg_solo_roster=1300,          # typical solo family-practice roster size
     horizon_years=5,
     source="ICES / INSPIRE-PHC (2019–2022)",
+    # NOTE: as of this build the retirement signal is MEASURED per neighbourhood from
+    # OCHPP (ICES/CAPE 2024): the actual count of enrolled patients whose family
+    # physician is aged 65+. The provincial rates above are only the fallback where
+    # a neighbourhood has no OCHPP value.
 )
 
 # ----------------------------------------------------------------------------

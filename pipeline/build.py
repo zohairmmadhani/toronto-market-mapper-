@@ -82,6 +82,26 @@ CENSUS_ROWS = {"pop": 3, "sr65": 19, "lim_pct": 178, "imm_recent": 333,
                "a0_4": 5, "a15_19": 9, "a20_24": 10, "a25_29": 11, "a30_34": 12,
                "a35_39": 13, "a40_44": 14, "a45_49": 15}
 
+def load_ochpp():
+    """MEASURED per-neighbourhood enrolment + % attached to a 65+ family physician
+    (OCHPP / ICES CAPE, 2024).  Keyed by normalised neighbourhood name."""
+    import openpyxl
+    try:
+        wb = openpyxl.load_workbook(cpath("ochpp_enrol65.xlsx"), read_only=True, data_only=True)
+    except FileNotFoundError:
+        return {}
+    ws = wb["PplEnrol_Phys65pl_2024_TOR"]
+    out = {}
+    for r in ws.iter_rows(min_row=6, values_only=True):
+        if r[0] is None or r[1] is None:
+            continue
+        enrolled, enr65, pct65 = fnum(r[2]), fnum(r[3]), fnum(r[4])
+        if enrolled is None:
+            continue
+        out[norm_name(r[1])] = dict(enrolled=enrolled, enr65=enr65 or 0, pct65=pct65 or 0)
+    return out
+
+
 def load_census():
     import openpyxl
     wb = openpyxl.load_workbook(cpath("census_np2021.xlsx"), read_only=True, data_only=True)
@@ -248,6 +268,7 @@ def nearest_km(h, points):
 def main():
     hoods = load_neighbourhoods()
     census = load_census()
+    ochpp = load_ochpp()
     facilities = load_facilities()
     offices, walkins = load_osm()
     women_sup, sports_sup, fitness = load_specialty_osm()
@@ -302,11 +323,23 @@ def main():
         solo_obs = sum(1 for o in offices if o["solo"]
                        and geo.haversine_km(h["lat"], h["lon"], o["lat"], o["lon"]) <= 1.5)
 
-        # retirement estimate — province-wide count, distributed below by observed
-        # practice locations + population (NOT by resident age)
-        est_fps = pop * 0.88 / R["avg_solo_roster"] if pop else 0
-        est_retiring = est_fps * R["pct_fps_65plus"]   # pop-based seed; re-distributed after loop
-        est_orphaned = est_retiring * R["avg_solo_roster"]
+        # retirement signal — MEASURED where OCHPP has it (count of enrolled patients
+        # whose family physician is 65+), else fall back to the provincial-rate proxy.
+        och = ochpp.get(norm_name(h["name"]))
+        if och:
+            enrolled = och["enrolled"]
+            pct65 = och["pct65"]
+            est_orphaned = och["enr65"]                       # measured count at risk
+            est_retiring = est_orphaned / R["avg_solo_roster"]
+            measured = True
+        else:
+            enrolled = None
+            pct65 = None
+            est_fps = pop * 0.88 / R["avg_solo_roster"] if pop else 0
+            est_retiring = est_fps * R["pct_fps_65plus"]
+            est_orphaned = est_retiring * R["avg_solo_roster"]
+            measured = False
+        enrol_rate = (enrolled / pop * 100) if (enrolled and pop) else None
 
         team_per_10k = (team_near / pop * 10000) if pop else 0
 
@@ -324,17 +357,23 @@ def main():
             repro_pop=int(repro), active_pop=int(active), children_0_4=int(births0_4),
             women_supply_near=women_sup_near, sports_supply_near=sports_sup_near,
             fitness_near=fitness_near,
+            enrolled=int(enrolled) if enrolled else None,
+            pct_on_65plus_doc=round(pct65, 1) if pct65 is not None else None,
+            enrol_rate_pct=round(enrol_rate, 1) if enrol_rate is not None else None,
+            retirement_measured=measured,
             est_retiring_practices=round(est_retiring, 1),
             est_orphaned_patients=int(round(est_orphaned)),
         ))
 
-    # ---- re-distribute the city-wide retirement count by REAL observed practice
-    #      locations (45%) + population (55%); keep the city total unchanged -------
-    if osm_ok:
-        tot_ret = sum(r["est_retiring_practices"] for r in recs) or 1
-        tot_pop = sum(r["pop"] for r in recs) or 1
-        tot_off = sum(r["offices_in_hood"] for r in recs) or 1
-        for r in recs:
+    # ---- for any neighbourhood WITHOUT measured OCHPP data, distribute the
+    #      provincial-rate estimate by observed practice sites (45%) + population (55%).
+    #      Measured neighbourhoods keep their real OCHPP values untouched. -----------
+    unmeasured = [r for r in recs if not r["retirement_measured"]]
+    if osm_ok and unmeasured:
+        tot_ret = sum(r["est_retiring_practices"] for r in unmeasured) or 1
+        tot_pop = sum(r["pop"] for r in unmeasured) or 1
+        tot_off = sum(r["offices_in_hood"] for r in unmeasured) or 1
+        for r in unmeasured:
             share = 0.55 * (r["pop"] / tot_pop) + 0.45 * (r["offices_in_hood"] / tot_off)
             blended = tot_ret * share
             r["est_retiring_practices"] = round(blended, 1)
@@ -463,6 +502,12 @@ def main():
         sdemand = 0.55 * active_rank[i] + 0.45 * fit_rank[i]
         r["sports_med_score"] = round(100 * sdemand * (1 - SP["supply_discount"] * ssup_rank[i]))
 
+    # ---- measured attachment gap (where people are NOT formally enrolled) --------
+    er_rank = percentile_ranks([(r["enrol_rate_pct"] or 0) for r in recs])
+    for i, r in enumerate(recs):
+        # high score = low formal-enrolment rate = more un-rostered patients to attach
+        r["attachment_gap_score"] = round(100 * (1 - er_rank[i]))
+
     # ---- auto-written pitch (young-MD takeover framing) -------------------
     for r in recs:
         r["pitch"] = write_pitch(r, sub_stats.get(r["subregion"], {}))
@@ -502,14 +547,23 @@ def write_pitch(r, sub):
         f"{r['name']} has about {r['pop']:,} residents, {r['senior_pct']}% of them seniors "
         f"— a population that leans heavily on a family doctor."
     )
-    p.append(
-        f"We estimate ~{r['est_retiring_practices']:.0f} family practices here are led by a "
-        f"physician likely to retire within {C.RETIREMENT['horizon_years']} years "
-        f"(ICES: {int(C.RETIREMENT['pct_fps_65plus']*100)}% of family doctors are 65+, applied to "
-        f"{r['offices_in_hood']} observed practices + population — not resident age), "
-        f"putting roughly {r['est_orphaned_patients']:,} patients at risk of losing their doctor "
-        f"— a ready-made roster to take over instead of building one from zero."
-    )
+    if r.get("retirement_measured"):
+        p.append(
+            f"MEASURED (OCHPP/ICES, 2024): {r['pct_on_65plus_doc']}% of enrolled patients here — "
+            f"about {r['est_orphaned_patients']:,} people — are with a family doctor aged 65+. "
+            f"That's the real pipeline of soon-to-be-orphaned patients to take over, not an estimate."
+        )
+    else:
+        p.append(
+            f"We estimate ~{r['est_retiring_practices']:.0f} family practices here are led by a "
+            f"near-retirement physician (provincial-rate fallback — no measured OCHPP value), "
+            f"putting roughly {r['est_orphaned_patients']:,} patients at risk."
+        )
+    if r.get("enrol_rate_pct") is not None:
+        p.append(
+            f"About {r['enrol_rate_pct']:.0f}% of residents are formally enrolled with a family doctor "
+            f"here (OCHPP 2024) — the rest are the un-rostered patients an OHT most wants attached."
+        )
     p.append(
         f"Stepping in here: {r['stepin_route']}. {r['team_near']} funded team clinic(s) sit within "
         f"{C.SUPPLY['team_catchment_km']:.0f} km and {r['fp_within_5km']} family-practice points within "
