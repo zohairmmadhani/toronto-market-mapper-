@@ -168,15 +168,22 @@ ECON = dict(
     # Apr 1 2024, plus an acuity modifier add-on, plus a Dec 2024 temporary +9.95%.
     # We use $164 base and surface the rest as notes so the user can adjust.
     capitation_base_per_patient=164,
-    capitation_basis="FHO/FHO+ age-sex adjusted base capitation, ~$164/patient/yr (OMA/MOH, eff. Apr 1 2024). "
+    capitation_basis="Family Health Organization (FHO/FHO+) age-sex adjusted base capitation, ~$164/patient/yr (Ontario Medical Association / Ministry of Health, eff. Apr 1 2024). "
                      "Excludes the acuity modifier, the comprehensive-care capitation, enrolment/bonus codes, "
                      "and the Dec-2024 temporary +9.95% — all adjustable in the estimator.",
     # Lease: Toronto medical = net rent + TMI. Observed 2024-25 listings: net ~$20-45/sqft,
     # TMI ~$15-22/sqft -> all-in gross ~$40-67/sqft. Core higher than inner-suburb.
-    lease_downtown_sqft=64,
-    lease_suburb_sqft=42,
-    lease_basis="All-in gross (net rent + TMI) for Class B medical, Toronto 2024-25 asking listings "
-                "(net ~$20-45 + TMI ~$15-22/sqft). Core vs inner-suburb.",
+    # Lease is the ONE input that genuinely varies by neighbourhood. There is no
+    # open commercial-rent-by-neighbourhood dataset, so we scale an all-in gross
+    # Class B medical base by each neighbourhood's census AVERAGE DWELLING VALUE
+    # (commercial rent tracks land value), clamped to a realistic Toronto band.
+    lease_base_mid=52,          # $/sqft/yr all-in gross at the city median dwelling value
+    lease_min=34, lease_max=86, # realistic Toronto Class B medical band
+    lease_downtown_sqft=64,     # fallback only (no dwelling value)
+    lease_suburb_sqft=42,       # fallback only
+    lease_basis="All-in gross (net rent + taxes/maintenance/insurance) for Class B medical, scaled "
+                "per neighbourhood by census average dwelling value (a proxy for commercial land "
+                "cost) around a ~$52/sqft city-median base, clamped to $34–$86. Verify locally.",
     # Age-sex adjusted capitation grid (approx. annual $/patient, OMA/MOH shape).
     # Exact per-band values are approximate and editable; the RELATIVE shape — older
     # bands worth multiples of younger ones — is the real, published structure.
@@ -215,8 +222,8 @@ IPCT = dict(
     weight_hospital_friction=0.28,  # hospital-anchored OHT politics = harder to be picked
     source="Ontario Health IPCT Call for Proposals 2025-26 / 2026-27; OHT decision frameworks (e.g. Scarborough OHT).",
     awards_note="Ontario funded 78 teams ($110M, 2024) and 130 teams ($235M, 2025), chosen on "
-                "postal-code unattachment + Health Care Connect waitlist, submitted through OHTs. "
-                "'IPCT award-fit' mirrors those criteria: un-rostered patients + unmet access + OHT gating.",
+                "postal-code unattachment + Health Care Connect waitlist, submitted through Ontario Health Teams. "
+                "'Interprofessional Primary Care Team award-fit' mirrors those criteria: un-rostered patients + unmet access + OHT gating.",
 )
 
 # ----------------------------------------------------------------------------

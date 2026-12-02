@@ -190,8 +190,8 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
         <h3>① What are you building?</h3>
         <select id="profile">
           <option value="explore">Explore everything</option>
-          <option value="fho_succession">Take over a retiring practice · FHO+ succession</option>
-          <option value="ipct">Win team funding for the unattached · IPCT / NP-led</option>
+          <option value="fho_succession">Take over a retiring practice · Family Health Organization succession</option>
+          <option value="ipct">Win team funding for the unattached · Interprofessional team (nurse-practitioner-led)</option>
           <option value="solo_young">Lean solo panel, low burnout · young sticky</option>
           <option value="revenue">Maximize revenue per patient</option>
           <option value="mission">Serve the highest unmet need</option>
@@ -204,8 +204,8 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
         <h3>Toronto — the opportunity</h3>
         <div class="tiles">
           <div class="tile"><div class="v num" id="s_pop">–</div><div class="k">residents</div><div class="src">2021 Census</div></div>
-          <div class="tile"><div class="v num" id="s_ret">–</div><div class="k">family practices winding down (5 yr)</div><div class="src">OCHPP 2024 · measured</div></div>
-          <div class="tile"><div class="v num" id="s_orph">–</div><div class="k">patients with a doctor 65+ (at risk)</div><div class="src">OCHPP 2024 · measured</div></div>
+          <div class="tile"><div class="v num" id="s_ret">–</div><div class="k">family practices winding down (5 yr)</div><div class="src">Ontario Community Health Profiles Partnership 2024 · measured</div></div>
+          <div class="tile"><div class="v num" id="s_orph">–</div><div class="k">patients with a doctor 65+ (at risk)</div><div class="src">Ontario Community Health Profiles Partnership 2024 · measured</div></div>
           <div class="tile"><div class="v num" id="s_tierA">–</div><div class="k">Tier A target neighbourhoods</div><div class="src">this tool</div></div>
         </div>
       </div>
@@ -221,10 +221,10 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
           <option value="growth_score">Rising demand (new homes + movers + ER trend)</option>
           <option value="development_score">Development pipeline — new homes coming (future demand)</option>
           <option value="ed_trend">ER-visit trend ▲ worsening / ▼ improving (diverging)</option>
-          <option value="ipct_fit_score">IPCT award-fit (predicts funding approval)</option>
+          <option value="ipct_fit_score">Interprofessional Primary Care Team award-fit (predicts funding approval)</option>
           <option value="stepin_score">Ease of stepping in (team / FHO+)</option>
           <option value="continuity_score">Walk-in defensibility</option>
-          <option value="oht_winnability_score">OHT permission-slip winnability</option>
+          <option value="oht_winnability_score">Ontario Health Team permission-slip winnability</option>
           <option value="generalist_fit_score">▣ Generalist (comprehensive panel) fit</option>
           <option value="focused_fit_score">▣ Focused-practice (vertical) fit</option>
           <option value="women_health_score">◆ Women's-health demand gap</option>
@@ -242,8 +242,8 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
           <span class="chip on" data-tier="B">Tier B</span>
           <span class="chip on" data-tier="C">Tier C</span>
         </div>
-        <label style="margin-top:8px"><input type="checkbox" id="fCluster"> Only where an FHO+ is assemblable (≥6 nearby)</label>
-        <label><input type="checkbox" id="fWin"> Only winnable OHTs (winnability ≥ 60)</label>
+        <label style="margin-top:8px"><input type="checkbox" id="fCluster"> Only where a Family Health Organization (FHO+) is assemblable (≥6 nearby)</label>
+        <label><input type="checkbox" id="fWin"> Only winnable Ontario Health Teams (winnability ≥ 60)</label>
         <label style="margin-top:6px">Sub-region (the “permission slip” zone)</label>
         <select id="subFilter"><option value="">All sub-regions</option></select>
         <label style="margin-top:6px">Recommended clinic model</label>
@@ -254,7 +254,7 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
         <h3>Show on map</h3>
         <label><input type="checkbox" id="lFht" checked> Family Health Teams</label>
         <label><input type="checkbox" id="lChc" checked> Community Health Centres</label>
-        <label><input type="checkbox" id="lNplc" checked> NP-Led Clinics</label>
+        <label><input type="checkbox" id="lNplc" checked> Nurse-Practitioner-Led Clinics</label>
         <label><input type="checkbox" id="lHosp"> Hospitals</label>
         <label><input type="checkbox" id="lLtc"> Long-term-care homes</label>
         <label><input type="checkbox" id="lSub"> Sub-region boundaries</label>
@@ -270,7 +270,7 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
       </div>
 
       <div class="card">
-        <h3>OHT winnability (permission slip)</h3>
+        <h3>Ontario Health Team winnability (permission slip)</h3>
         <ul class="targetlist" id="subRank"></ul>
       </div>
 
@@ -305,7 +305,7 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
 const FAC = {
   fht:{c:'#0d9488',label:'Family Health Team'},
   chc:{c:'#2563eb',label:'Community Health Centre'},
-  nplc:{c:'#9333ea',label:'NP-Led Clinic'},
+  nplc:{c:'#9333ea',label:'Nurse-Practitioner-Led Clinic'},
   hospital:{c:'#64748b',label:'Hospital'}
 };
 let DATA={}, map, hoodLayer, subLayer, facLayers={}, selected=null;
@@ -393,10 +393,10 @@ function refresh(){
     retirement_score:'Retiring-practice supply',attachment_gap_score:'Un-rostered / attachment gap',
     unmet_need_score:'Unmet need — avoidable ER',growth_score:'Rising demand',
     ed_trend:'ER-visit trend (▲ worse / ▼ better)',development_score:'Development pipeline (new homes)',
-    ipct_fit_score:'IPCT award-fit',
+    ipct_fit_score:'Interprofessional Primary Care Team award-fit',
     generalist_fit_score:'Generalist panel fit',focused_fit_score:'Focused-practice fit',
     stepin_score:'Ease of stepping in',
-    continuity_score:'Walk-in defensibility',oht_winnability_score:'OHT winnability',
+    continuity_score:'Walk-in defensibility',oht_winnability_score:'Ontario Health Team winnability',
     women_health_score:"Women's-health demand gap",sports_med_score:'Sports-medicine demand gap'};
   const optLbl={young:'Lean young panel',highneed:'High-need / mission',revenue:'Revenue per patient'};
   let title=names[$('metric').value];
@@ -429,7 +429,7 @@ function openDetail(p){
   $('detailBody').innerHTML=`
     <h2>${p.name}</h2>
     <div class="sub"><span class="badge ${p.tier}">Tier ${p.tier}</span>
-      &nbsp;${p.subregion} · OHT winnability ${win}${p.oht_hospital_dominated?' · <span class="flagwarn">hospital-dominated</span>':''}</div>
+      &nbsp;${p.subregion} · Ontario Health Team winnability ${win}${p.oht_hospital_dominated?' · <span class="flagwarn">hospital-dominated</span>':''}</div>
     <div class="modelbox">
       <div class="ml">Recommended model</div>
       <div class="mv">${p.recommended_model}${p.specialty_flag?` <span class="specflag">◆ ${p.specialty_flag}</span>`:''}</div>
@@ -451,8 +451,8 @@ function openDetail(p){
       ${scoreBar('Unmet need — avoidable ER',p.unmet_need_score, p.ed_rate!=null?p.ed_rate+'/1k'+(p.ed_trend!=null?(p.ed_trend>0?' ▲':' ▼')+Math.abs(p.ed_trend):''):'')}
       ${scoreBar('Ease of stepping in',p.stepin_score, p.cluster_feasible?'FHO+ ok':(p.team_near+' teams ≤2km'))}
       ${scoreBar('Walk-in defensibility',p.continuity_score, p.walkin_risk_band==='unknown'?'(no data)':p.walkins_3km+' walk-ins · '+p.walkin_risk_band)}
-      ${scoreBar('OHT winnability',win)}
-      ${scoreBar('IPCT award-fit',p.ipct_fit_score)}
+      ${scoreBar('Ontario Health Team winnability',win)}
+      ${scoreBar('Interprofessional Primary Care Team award-fit',p.ipct_fit_score)}
       <div class="note" style="margin-top:4px">Route in: <b>${p.stepin_route}</b>. Each score is a percentile across 158 neighbourhoods; Overall = weighted blend.</div>
     </div>
 
@@ -468,6 +468,7 @@ function openDetail(p){
         <div class="fact"><div class="fv num">${p.ltc_near}</div><div class="fk">LTC homes ≤2km</div></div>
         <div class="fact"><div class="fv num">${p.pct_pre1980!=null?p.pct_pre1980+'%':'–'}</div><div class="fk">housing pre-1980 (maturity)</div></div>
         <div class="fact"><div class="fv num">${p.mover_rate_5yr!=null?p.mover_rate_5yr+'%':'–'}</div><div class="fk">moved in last 5 yrs (churn)</div></div>
+        <div class="fact"><div class="fv num">${p.avg_dwell_value?'$'+Math.round(p.avg_dwell_value/1000)+'k':'–'}</div><div class="fk">avg property value → sets lease $/sqft</div></div>
         <div class="fact"><div class="fv num">${p.fp_within_5km}</div><div class="fk">family practices ≤5km</div></div>
       </div>
       <div class="note">Sports demand = proximity to injury-origin sites (pitches, courts, rinks, pools, gyms); women's demand is demographic (reproductive-age + young-family texture).</div>
@@ -482,9 +483,9 @@ function openDetail(p){
         <div class="row"><label>Inherited roster (patients)</label><input type="number" id="e_roster" value="${es.roster}"></div>
         <div class="row"><label>Capitation $/patient/yr (age-adjusted)</label><input type="number" id="e_cap" value="${p.avg_capitation}"></div>
         <div class="row"><label>Providers sharing overhead</label><input type="number" id="e_prov" value="1" min="1"></div>
-        <div class="row"><label>Lease $/sq ft (${p.lease_tier})</label><input type="number" id="e_lease" value="${p.lease_sqft}"></div>
+        <div class="row"><label>Lease $/sq ft — ${p.lease_tier}${p.avg_dwell_value?', from ~$'+Math.round(p.avg_dwell_value/1000)+'k local property value':''}</label><input type="number" id="e_lease" value="${p.lease_sqft}"></div>
         <div class="row"><label>Clinic size (sq ft)</label><input type="number" id="e_sqft" value="${DATA.summary.econ_assumptions.clinic_sqft}"></div>
-        <div class="row"><label>MOA fully-loaded $/yr</label><input type="number" id="e_moa" value="${DATA.summary.econ_assumptions.moa_salary}"></div>
+        <div class="row"><label>Medical Office Assistant (MOA) fully-loaded $/yr</label><input type="number" id="e_moa" value="${DATA.summary.econ_assumptions.moa_salary}"></div>
         <div class="row"><label>Other overhead (% of gross)</label><input type="number" id="e_oh" value="12"></div>
         <div id="estOut"></div>
         <div class="note">${DATA.summary.econ_assumptions.capitation_basis}</div>
@@ -557,17 +558,17 @@ function renderSources(){
   for(const k in s){html+=`<li><b>${s[k].label}</b> — ${s[k].org}, ${s[k].vintage}. <a href="${s[k].url}" target="_blank" rel="noopener">source</a></li>`;}
   html+='</ul>';
   html+=`<p class="flagwarn">Honest limits:</p><ul style="padding-left:16px">
-    <li><b>Retiring-practice supply is now MEASURED</b>, not estimated: OCHPP/ICES publishes, per neighbourhood (2024), the count and % of formally-enrolled patients whose family physician is aged 65+. That is the real orphaning pipeline. (We still don't have individual named doctors — CPSO bulk data is by-request and not for commercial use — but we no longer need the provincial-rate proxy; it's only a fallback if a neighbourhood lacks an OCHPP value.)</li>
-    <li><b>Attachment gap</b> uses the measured OCHPP formal-enrolment rate per neighbourhood; the un-rostered share includes some fee-for-service-attached patients, so read it as "where roster homes are scarce," a directional demand signal.</li>
-    <li>“OHT boundaries” are drawn as <b>LHIN sub-regions</b> (the published planning geography); true OHT catchments are membership-based.</li>
+    <li><b>Retiring-practice supply is now MEASURED</b>, not estimated: the Ontario Community Health Profiles Partnership / ICES publishes, per neighbourhood (2024), the count and % of formally-enrolled patients whose family physician is aged 65+. That is the real orphaning pipeline. (We still don't have individual named doctors — CPSO bulk data is by-request and not for commercial use — but we no longer need the provincial-rate proxy; it's only a fallback if a neighbourhood lacks an Ontario Community Health Profiles Partnership value.)</li>
+    <li><b>Attachment gap</b> uses the measured Ontario Community Health Profiles Partnership formal-enrolment rate per neighbourhood; the un-rostered share includes some fee-for-service-attached patients, so read it as "where roster homes are scarce," a directional demand signal.</li>
+    <li>“Ontario Health Team boundaries” are drawn as <b>Local Health Integration Network sub-regions</b> (the published planning geography); true Ontario Health Team catchments are membership-based.</li>
     <li>The Ministry’s priority-postal-code list isn’t open — “need” is our estimate from census (seniors, newcomers, low income, population vs existing team supply).</li>
-    <li>OHT winnability follows the published <b>IPCT call</b> criteria (attachment of unattached patients is the dominant, OHT-gated factor) with hospital-anchored politics as friction — but each OHT runs its own ranking, so confirm with the local decision framework.</li>
-    <li><b>IPCT award-fit:</b> ${DATA.summary.ipct.awards_note}</li>
+    <li>Ontario Health Team winnability follows the published <b>Interprofessional Primary Care Team call</b> criteria (attachment of unattached patients is the dominant, Ontario-Health-Team-gated factor) with hospital-anchored politics as friction — but each Ontario Health Team runs its own ranking, so confirm with the local decision framework.</li>
+    <li><b>Interprofessional Primary Care Team award-fit:</b> ${DATA.summary.ipct.awards_note}</li>
     <li>Walk-in / outside-use risk uses <b>${DATA.summary.totals.osm_walkins} OpenStreetMap clinic points</b> — real but community-maintained, so verify locally.</li>
-    <li>Economics are editable, documented assumptions (OMA/MOH capitation, Toronto lease listings), not a live feed.</li>
-    <li><b>Unmet need</b> = measured ER visits per capita by neighbourhood (OCHPP/ICES), trended across 2021-23 → 2023-25. High ER use is a proxy for weak primary-care access, not a perfect one (it also reflects acuity and demographics).</li>
-    <li><b>$/patient</b> is age-adjusted: each neighbourhood's real age mix × an approximate OMA/MOH age-sex capitation grid (editable). The shape — seniors worth multiples of young adults — is real; exact per-band dollars are approximate.</li>
-    <li><b>Attachment trend:</b> OCHPP publishes enrolment for 2024 only, so there's no multi-year attachment trend — "rising demand" instead uses census 5-year movers + the ER-visit trend + newcomers.</li>
+    <li>Economics are editable, documented assumptions (Ontario Medical Association / Ministry of Health capitation, Toronto lease listings), not a live feed.</li>
+    <li><b>Unmet need</b> = measured ER visits per capita by neighbourhood (Ontario Community Health Profiles Partnership / ICES), trended across 2021-23 → 2023-25. High ER use is a proxy for weak primary-care access, not a perfect one (it also reflects acuity and demographics).</li>
+    <li><b>$/patient</b> is age-adjusted: each neighbourhood's real age mix × an approximate Ontario Medical Association / Ministry of Health age-sex capitation grid (editable). The shape — seniors worth multiples of young adults — is real; exact per-band dollars are approximate.</li>
+    <li><b>Attachment trend:</b> the Ontario Community Health Profiles Partnership publishes enrolment for 2024 only, so there's no multi-year attachment trend — "rising demand" instead uses census 5-year movers + the ER-visit trend + newcomers.</li>
     <li><b>◆ Specialty layers:</b> ${DATA.summary.specialty.women_note}</li>
     <li><b>◆ Sports:</b> ${DATA.summary.specialty.sports_note}</li></ul>`;
   $('sources').innerHTML=html;
@@ -607,10 +608,10 @@ function addFacilities(){
 // Profile presets — pick who you are, the map configures itself (colour + overlays + ranking).
 const PROFILES={
   explore:{metric:'opportunity_score',optimize:'balanced',model:'',on:['lFht','lChc','lNplc'],note:'Overall opportunity across all models.'},
-  fho_succession:{metric:'retirement_score',optimize:'balanced',model:'FHO+ succession',on:['lFht'],note:'High MEASURED retirement exposure with an FHO+/team to join. Coloured by retiring-practice supply, filtered to FHO+ succession; Family Health Teams shown.'},
-  ipct:{metric:'ipct_fit_score',optimize:'balanced',model:'',on:['lChc','lNplc'],note:'Where an IPCT / NP-led funding bid most likely wins — un-rostered patients + unmet need + winnable OHT. CHCs & NP-led clinics shown.'},
+  fho_succession:{metric:'retirement_score',optimize:'balanced',model:'Family Health Organization succession',on:['lFht'],note:'High MEASURED retirement exposure with a Family Health Organization (FHO+) or team to join. Coloured by retiring-practice supply, filtered to Family Health Organization succession; Family Health Teams shown.'},
+  ipct:{metric:'ipct_fit_score',optimize:'balanced',model:'',on:['lChc','lNplc'],note:'Where an Interprofessional Primary Care Team / nurse-practitioner-led funding bid most likely wins — un-rostered patients + unmet need + winnable Ontario Health Team. Community Health Centres & nurse-practitioner-led clinics shown.'},
   solo_young:{metric:'opportunity_score',optimize:'young',model:'',on:[],note:'Ranked for a lean, low-burnout young panel: sticky un-rostered demand, defensible, easy entry.'},
-  revenue:{metric:'opportunity_score',optimize:'revenue',model:'',on:['lLtc'],note:'Ranked by age-adjusted $/patient — senior-heavy areas pay more per head. LTC homes shown.'},
+  revenue:{metric:'opportunity_score',optimize:'revenue',model:'',on:['lLtc'],note:'Ranked by age-adjusted $/patient — senior-heavy areas pay more per head. Long-term-care homes shown.'},
   mission:{metric:'unmet_need_score',optimize:'highneed',model:'',on:[],note:'Highest unmet primary-care need (avoidable ER use) and high-need demographics.'},
   women:{metric:'women_health_score',optimize:'balanced',model:'',on:['lWomen'],note:"Women's-health demand gap (reproductive-age + young-family texture vs nearby clinics). Women's-health clinics shown."},
   sports:{metric:'sports_med_score',optimize:'balanced',model:'',on:['lSports','lFit'],note:'Sports-medicine demand gap (proximity to athletic / injury sites vs physio supply). Physio & gyms shown.'}

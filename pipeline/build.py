@@ -87,7 +87,9 @@ CENSUS_ROWS = {"pop": 3, "sr65": 19, "lim_pct": 178, "imm_recent": 333,
                # dwelling construction period (area maturity -> practice tenure proxy)
                "constr_total": 325, "constr_pre1961": 326, "constr_1961_80": 327,
                # mobility (5-year movers -> population churn / turnover)
-               "mov5_total": 1941, "mov5_movers": 1943}
+               "mov5_total": 1941, "mov5_movers": 1943,
+               # average dwelling value -> neighbourhood-specific commercial lease proxy
+               "avg_dwell_value": 374}
 
 # census age-band key -> capitation grid key
 AGE_TO_CAP = {"a0_4": "0-4", "a5_9": "5-9", "a10_14": "10-14", "a15_19": "15-19",
@@ -420,6 +422,7 @@ def main():
         # ---- population churn (5-year movers) ----
         mt = c.get("mov5_total") or 0
         mover_rate = round((c.get("mov5_movers") or 0) / mt * 100, 1) if mt else None
+        dwell_value = c.get("avg_dwell_value")
         # ---- ED visits (unmet primary-care proxy) + trend ----
         edn = ed_now.get(norm_name(h["name"]))
         edp = ed_prev.get(norm_name(h["name"]))
@@ -494,6 +497,7 @@ def main():
             avg_capitation=avg_capitation, panel_profile=panel_profile,
             youth_share=round(youth_share, 1),
             pct_pre1980=pct_pre1980, mover_rate_5yr=mover_rate,
+            avg_dwell_value=int(dwell_value) if dwell_value else None,
             ed_rate=ed_rate, ed_trend=ed_trend, ltc_near=ltc_near,
             new_dwellings=int(new_dwellings),
             future_residents=int(new_dwellings * 1.9),  # ~1.9 persons/new unit (Toronto avg)
@@ -596,13 +600,20 @@ def main():
         r["oht_winnability_score"] = sub_stats[r["subregion"]]["winnability"]
         r["oht_hospital_dominated"] = sub_stats[r["subregion"]]["hospital_dominated"]
 
-    # ---- economics (lease tier by distance to core) -----------------------
+    # ---- economics: neighbourhood-specific lease from avg dwelling value ----
     E = C.ECON
+    dvals = [r["avg_dwell_value"] for r in recs if r["avg_dwell_value"]]
+    city_median_dv = sorted(dvals)[len(dvals) // 2] if dvals else 1
     for r in recs:
-        dcore = geo.haversine_km(r["lat"], r["lon"], C.CORE["lat"], C.CORE["lon"])
-        downtown = dcore <= 6.0
-        r["lease_sqft"] = E["lease_downtown_sqft"] if downtown else E["lease_suburb_sqft"]
-        r["lease_tier"] = "core" if downtown else "inner-suburb"
+        dv = r["avg_dwell_value"]
+        if dv:
+            lease = E["lease_base_mid"] * (dv / city_median_dv)
+            r["lease_sqft"] = int(round(max(E["lease_min"], min(E["lease_max"], lease))))
+        else:  # fallback: core vs inner-suburb by distance to downtown
+            dcore = geo.haversine_km(r["lat"], r["lon"], C.CORE["lat"], C.CORE["lon"])
+            r["lease_sqft"] = E["lease_downtown_sqft"] if dcore <= 6.0 else E["lease_suburb_sqft"]
+        r["lease_tier"] = ("premium" if r["lease_sqft"] >= 68 else
+                           "mid" if r["lease_sqft"] >= 48 else "value")
 
     pr = percentile_ranks([r["lease_sqft"] for r in recs])
     for i, r in enumerate(recs):
@@ -724,27 +735,27 @@ def recommend_model(r):
 
     # FHO+ succession — inherit retiring rosters and slot into blended capitation
     if ret >= 58 and (cluster or team >= 1):
-        return ("FHO+ succession",
-                "High MEASURED retirement exposure with an FHO+/team to slot into — take over the "
+        return ("Family Health Organization succession",
+                "High MEASURED retirement exposure with a Family Health Organization (FHO+) or nearby team to slot into — take over the "
                 "inherited rosters and step into blended capitation. Needs ~6 MDs total, but you "
                 "join an existing group rather than assemble one.", size)
     # IPCT / NP-led team — win salaried staff to attach the un-rostered
     if gap >= 58 and win >= 58:
-        return ("IPCT / NP-led team",
-                "Many un-rostered patients in a winnable OHT — bid for IPCT funding to attach them. "
-                "Can be NP-led or a single MD + salaried staff; no 6-doctor requirement.", size)
+        return ("Interprofessional team (nurse-practitioner-led)",
+                "Many un-rostered patients in a winnable Ontario Health Team — bid for Interprofessional Primary Care Team funding to attach them. "
+                "Can be nurse-practitioner-led or a single physician + salaried staff; no 6-doctor requirement.", size)
     # Solo FFS — the lean entry path, three flavours
     if young and gap >= 48:
-        return ("Solo FFS — young sticky panel",
+        return ("Solo fee-for-service — young sticky panel",
                 "Young, low-acuity, mostly un-rostered. Low $/patient but low effort per patient: "
                 "roster a sticky panel you own for routine and multi-week episodes (not one-and-done "
                 "walk-in). Lean headcount, low burnout — a stable solo book of business.", size)
     if ret >= 52:
-        return ("Solo FFS — practice takeover",
+        return ("Solo fee-for-service — practice takeover",
                 "Retiring capacity but thin team scaffolding nearby — take over a practice solo; "
                 "bid IPCT later once you have a base.", size)
     if need >= 50 or gap >= 50:
-        return ("Solo FFS — build a panel",
+        return ("Solo fee-for-service — build a panel",
                 "Real underlying need but no obvious retiring practice or team to join — start lean "
                 "and roster a panel over time.", size)
     return ("Lower priority", "Signals are modest across the board here.", size)
@@ -785,7 +796,7 @@ def write_pitch(r, sub):
     if r.get("enrol_rate_pct") is not None:
         p.append(
             f"About {r['enrol_rate_pct']:.0f}% of residents are formally enrolled with a family doctor "
-            f"here (OCHPP 2024) — the rest are the un-rostered patients an OHT most wants attached."
+            f"here (Ontario Community Health Profiles Partnership, 2024) — the rest are the un-rostered patients an Ontario Health Team most wants attached."
         )
     if r.get("new_dwellings", 0) >= 500:
         p.append(
@@ -796,8 +807,8 @@ def write_pitch(r, sub):
     p.append(
         f"Stepping in here: {r['stepin_route']}. {r['team_near']} funded team clinic(s) sit within "
         f"{C.SUPPLY['team_catchment_km']:.0f} km and {r['fp_within_5km']} family-practice points within "
-        f"{C.FHO['cluster_radius_km']:.0f} km (FHO+ needs {C.FHO['min_physicians']}). Remember the "
-        f"IPCT funding stream can be NP-led or single-physician — you don't need 6 docs to win salaried staff."
+        f"{C.FHO['cluster_radius_km']:.0f} km (a Family Health Organization needs {C.FHO['min_physicians']}). Remember the "
+        f"Interprofessional Primary Care Team funding stream can be nurse-practitioner-led or single-physician — you don't need 6 doctors to win salaried staff."
     )
     if r["walkin_risk_band"] == "unknown":
         p.append("Walk-in density could not be measured here (map data gap) — verify locally "
@@ -811,10 +822,10 @@ def write_pitch(r, sub):
         )
     dom = "hospital-dominated (tougher endorsement politics)" if r["oht_hospital_dominated"] else "community-led"
     p.append(
-        f"Permission slip: this is the {r['subregion']} sub-region ({dom}). The IPCT funding call is "
-        f"scored mainly on attaching unattached patients and is gated by the OHT — so bring a succession "
+        f"Permission slip: this is the {r['subregion']} sub-region ({dom}). The Interprofessional Primary Care Team funding call is "
+        f"scored mainly on attaching unattached patients and is gated by the Ontario Health Team — so bring a succession "
         f"plan that absorbs the ~{sub.get('est_orphaned', 0):,} patients its retiring doctors will orphan, "
-        f"and the OHT has a direct reason to spend one of its submission slots on you."
+        f"and the Ontario Health Team has a direct reason to spend one of its submission slots on you."
     )
     es = econ_sample(r)
     p.append(
