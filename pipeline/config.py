@@ -207,6 +207,9 @@ IPCT = dict(
     weight_need=0.72,        # unattachment / high-need postal codes (the dominant criterion)
     weight_hospital_friction=0.28,  # hospital-anchored OHT politics = harder to be picked
     source="Ontario Health IPCT Call for Proposals 2025-26 / 2026-27; OHT decision frameworks (e.g. Scarborough OHT).",
+    awards_note="Ontario funded 78 teams ($110M, 2024) and 130 teams ($235M, 2025), chosen on "
+                "postal-code unattachment + Health Care Connect waitlist, submitted through OHTs. "
+                "'IPCT award-fit' mirrors those criteria: un-rostered patients + unmet access + OHT gating.",
 )
 
 # ----------------------------------------------------------------------------

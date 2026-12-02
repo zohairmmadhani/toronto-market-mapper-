@@ -194,6 +194,7 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
           <option value="attachment_gap_score">Un-rostered patients / attachment gap (measured)</option>
           <option value="unmet_need_score">Unmet need — avoidable ER use (measured)</option>
           <option value="growth_score">Rising demand (movers + ER trend + newcomers)</option>
+          <option value="ipct_fit_score">IPCT award-fit (predicts funding approval)</option>
           <option value="stepin_score">Ease of stepping in (team / FHO+)</option>
           <option value="continuity_score">Walk-in defensibility</option>
           <option value="oht_winnability_score">OHT permission-slip winnability</option>
@@ -342,6 +343,7 @@ function refresh(){
   const names={opportunity_score:'Overall opportunity',need_score:'Access need / demand',
     retirement_score:'Retiring-practice supply',attachment_gap_score:'Un-rostered / attachment gap',
     unmet_need_score:'Unmet need — avoidable ER',growth_score:'Rising demand',
+    ipct_fit_score:'IPCT award-fit',
     generalist_fit_score:'Generalist panel fit',focused_fit_score:'Focused-practice fit',
     stepin_score:'Ease of stepping in',
     continuity_score:'Walk-in defensibility',oht_winnability_score:'OHT winnability',
@@ -484,6 +486,7 @@ function renderSources(){
     <li>“OHT boundaries” are drawn as <b>LHIN sub-regions</b> (the published planning geography); true OHT catchments are membership-based.</li>
     <li>The Ministry’s priority-postal-code list isn’t open — “need” is our estimate from census (seniors, newcomers, low income, population vs existing team supply).</li>
     <li>OHT winnability follows the published <b>IPCT call</b> criteria (attachment of unattached patients is the dominant, OHT-gated factor) with hospital-anchored politics as friction — but each OHT runs its own ranking, so confirm with the local decision framework.</li>
+    <li><b>IPCT award-fit:</b> ${DATA.summary.ipct.awards_note}</li>
     <li>Walk-in / outside-use risk uses <b>${DATA.summary.totals.osm_walkins} OpenStreetMap clinic points</b> — real but community-maintained, so verify locally.</li>
     <li>Economics are editable, documented assumptions (OMA/MOH capitation, Toronto lease listings), not a live feed.</li>
     <li><b>Unmet need</b> = measured ER visits per capita by neighbourhood (OCHPP/ICES), trended across 2021-23 → 2023-25. High ER use is a proxy for weak primary-care access, not a perfect one (it also reflects acuity and demographics).</li>

@@ -637,6 +637,13 @@ def main():
         r["unmet_need_score"] = round(100 * ed_rank[i])
         # rising demand = population churn + rising ED use + newcomers
         r["growth_score"] = round(100 * (0.4 * mov_rank[i] + 0.35 * edt_rank[i] + 0.25 * imm_rank[i]))
+        # IPCT award-fit: mirrors the REAL published selection criteria — net new
+        # attachment of un-rostered patients (dominant) + unmet access + OHT gating.
+        # (Ontario funded 78 teams in 2024 and 130 in 2025, chosen on postal-code
+        #  unattachment + Health Care Connect waitlist.)
+        r["ipct_fit_score"] = round(0.50 * r["attachment_gap_score"] +
+                                    0.30 * r["unmet_need_score"] +
+                                    0.20 * r["oht_winnability_score"])
 
         # ---- Axis 2: GENERALIST (comprehensive rostered panel) vs FOCUSED (vertical) ----
         # Generalist fit: rosterable comprehensive demand you can hold long-term.
@@ -858,6 +865,7 @@ def write_outputs(recs, hoods, subs, sub_stats, facilities, offices, walkins, os
         retirement_assumptions=C.RETIREMENT,
         continuity=C.CONTINUITY,
         fho=C.FHO,
+        ipct=C.IPCT,
         specialty=C.SPECIALTY,
         osm_usable=osm_ok,
         sources=C.SOURCES,
