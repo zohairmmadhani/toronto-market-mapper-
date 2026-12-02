@@ -146,7 +146,16 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
 .tp.active{display:block}
 .detailfoot{position:sticky;bottom:-16px;background:var(--panel);padding:10px 0 2px;border-top:1px solid var(--line);margin-top:12px}
 .facts{display:grid;grid-template-columns:1fr 1fr;gap:7px}
-.fact{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.fact{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;position:relative}
+.dl{position:absolute;top:5px;right:5px;width:19px;height:19px;padding:0;border:1px solid var(--line);
+  background:var(--panel);color:var(--muted);border-radius:6px;font-size:12px;line-height:1;cursor:pointer;
+  opacity:0;transition:opacity .12s;display:flex;align-items:center;justify-content:center}
+.fact:hover .dl, .dl:focus{opacity:1}
+.dl:hover{color:var(--accent-ink);border-color:var(--accent)}
+.tghdr .dl{position:static;width:16px;height:16px;opacity:.5;display:inline-flex;vertical-align:middle;margin-left:3px}
+.tghdr .dl:hover{opacity:1}
+.narrow{margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}
+.narrow select{width:100%;margin-top:3px}
 .fact .fv{font-size:17px;font-weight:700;font-family:"Space Grotesk",sans-serif;text-transform:capitalize}
 .fact .fk{font-size:10.5px;color:var(--muted);line-height:1.2}
 .dsec{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);margin:16px 0 7px;padding-bottom:4px;border-bottom:1px solid var(--line)}
@@ -213,34 +222,18 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
         </select>
         <div class="note" id="profileNote">Pick a start, then tune the weights.</div>
         <div id="designer"></div>
-      </div>
-      <div class="card">
-        <h3 id="statHdr">Opportunity in view</h3>
-        <div class="tiles tiles3">
-          <div class="tile"><div class="v num" id="s_orph">–</div><div class="k">patients on a doctor 65+ (at risk)</div></div>
-          <div class="tile"><div class="v num" id="s_unr">–</div><div class="k">un-rostered patients</div></div>
-          <div class="tile"><div class="v num" id="s_new">–</div><div class="k">future residents (new homes)</div></div>
+        <div class="narrow controls">
+          <div class="dgrp">② Narrow the map (optional)</div>
+          <label><input type="checkbox" id="fCluster"> Only where a Family Health Organization (6+ doctors) is assemblable nearby</label>
+          <label style="margin-top:6px;font-size:12px;color:var(--muted)">Entry model</label>
+          <select id="modelFilter" style="width:100%"><option value="">All models</option></select>
         </div>
-        <div class="src" id="statSub">across all 158 neighbourhoods</div>
-      </div>
-
-      <div class="card controls">
-        <h3>Narrow the map <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></h3>
-        <label><input type="checkbox" id="fCluster"> Only where a Family Health Organization (6+ doctors) is assemblable nearby</label>
-        <label style="margin-top:8px">Entry model</label>
-        <select id="modelFilter"><option value="">All models</option></select>
       </div>
 
       <div class="card">
         <h3>Top neighbourhoods for your design</h3>
-        <div class="note" style="margin:0 0 6px">Ranked by fit × unmet-need size. Click any for its full profile.</div>
+        <div class="note" style="margin:0 0 6px">Ranked by fit × unmet-need size. Click a row for the full profile; ↓ downloads the column.</div>
         <ul class="targetlist" id="targets"></ul>
-      </div>
-
-      <div class="card">
-        <details class="collap"><summary>Sources &amp; honesty</summary>
-          <div id="sources" style="font-size:12px;color:var(--muted)"></div>
-        </details>
       </div>
     </aside>
 
@@ -274,9 +267,10 @@ async function loadJSON(p){
 
 // Sequential ramps (one hue family, light->dark for magnitude), with their own
 // steps for dark mode validated against the dark surface — not an auto-flip.
+// low opportunity = green, high = red, so the best areas stand out as hot.
 const RAMP={
-  light:['#eef4f3','#c9e7df','#95d2c4','#53b3a2','#2b897f','#155e5e','#0a3f45'],
-  dark :['#10231f','#163f38','#1e6256','#2b8a79','#3fb49c','#63d8bd','#9bf2dd']
+  light:['#1a9850','#66bd63','#a6d96a','#fee08b','#fdae61','#f46d43','#d73027'],
+  dark :['#1a7a46','#4da65c','#8dc765','#e3cf5f','#ec9a43','#e05c38','#cf2f2b']
 };
 function isDark(){const a=document.documentElement.getAttribute('data-theme');
   return a==='dark'||(!a&&matchMedia('(prefers-color-scheme:dark)').matches);}
@@ -353,7 +347,7 @@ function styleHood(f){
   return {
     fillColor: rampColor(s),               // always = your practice fit
     fillOpacity: vis?0.85:0.05,
-    color: sel?'#f8fafc':(vis?(s>=70?'#e11d48':'#9aa7b4'):'#cbd5e1'),   // selected = bright ring
+    color: sel?'#f8fafc':(vis?(s>=70?'#1f2937':'#9aa7b4'):'#cbd5e1'),   // selected = bright ring; strong fit = dark outline
     weight: sel?3.2:(vis?(s>=70?1.6:0.7):0.4),
     opacity: sel?1:(vis?0.9:0.2)
   };
@@ -368,20 +362,49 @@ function showLabel(p,l){
 }
 
 function fmtK(x){x=Math.round(x); if(x>=1e6)return (x/1e6).toFixed(1)+'M'; if(x>=1e3)return Math.round(x/1e3)+'k'; return ''+x;}
-function updateStats(){
-  const vis=DATA.hoods.features.map(f=>f.properties).filter(visible);
-  const orph=vis.reduce((s,p)=>s+(p.est_orphaned_patients||0),0);
-  const unr=vis.reduce((s,p)=>s+Math.round((p.pop||0)*(p.enrol_rate_pct!=null?(100-p.enrol_rate_pct)/100:0)),0);
-  const fut=vis.reduce((s,p)=>s+(p.future_residents||0),0);
-  $('s_orph').textContent=fmtK(orph); $('s_unr').textContent=fmtK(unr); $('s_new').textContent=fmtK(fut);
-  $('statSub').textContent = vis.length>=DATA.hoods.features.length ? 'across all 158 neighbourhoods' : `across ${vis.length} selected neighbourhoods`;
+
+// ---- Per-stat data download: every stat can export its column for all 158 ----
+const DL={
+  unrostered:{lab:'Un-rostered patients',get:unrostered},
+  orphaned:{lab:'Patients on a doctor aged 65+',get:p=>p.est_orphaned_patients},
+  ed_rate:{lab:'Avoidable ER visits per 1,000',get:p=>p.ed_rate},
+  future_residents:{lab:'Future residents (from building permits)',get:p=>p.future_residents},
+  new_dwellings:{lab:'New homes in permits',get:p=>p.new_dwellings},
+  pop:{lab:'Residents today',get:p=>p.pop},
+  youth_share:{lab:'% aged 20-39',get:p=>p.youth_share},
+  senior_pct:{lab:'% seniors 65+',get:p=>p.senior_pct},
+  newcomer_pct:{lab:'% newcomers',get:p=>p.newcomer_pct},
+  repro_pop:{lab:'Women aged 15-49',get:p=>p.repro_pop},
+  mover_rate_5yr:{lab:'% moved in last 5 years',get:p=>p.mover_rate_5yr},
+  pct_pre1980:{lab:'% housing built pre-1980',get:p=>p.pct_pre1980},
+  fp_within_5km:{lab:'Family practices within 5km',get:p=>p.fp_within_5km},
+  team_near:{lab:'Primary-care teams within 2km',get:p=>p.team_near},
+  walkins_3km:{lab:'Walk-in clinics within 3km',get:p=>p.walkins_3km},
+  ltc_near:{lab:'Long-term-care homes within 2km',get:p=>p.ltc_near},
+  women_supply_near:{lab:"Women's-health clinics within 2.5km",get:p=>p.women_supply_near},
+  sports_supply_near:{lab:'Physio / sports-med sites nearby',get:p=>p.sports_supply_near},
+  avg_capitation:{lab:'Capitation $/patient/yr (age-adjusted)',get:p=>p.avg_capitation}
+};
+function csvCell(c){c=(c==null?'':''+c); return /[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c;}
+function downloadMetric(id){
+  const m=DL[id]; if(!m)return;
+  const rows=[['neighbourhood','subregion',m.lab]];
+  DATA.hoods.features.map(f=>f.properties)
+    .sort((a,b)=>(m.get(b)||0)-(m.get(a)||0))
+    .forEach(p=>rows.push([p.name,p.subregion,m.get(p)]));
+  const csv=rows.map(r=>r.map(csvCell).join(',')).join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  a.download='toronto_'+id+'.csv'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 }
+function dlBtn(id){return id&&DL[id]?`<button class="dl" data-metric="${id}" title="Download &quot;${DL[id].lab}&quot; for all 158 neighbourhoods (CSV)">↓</button>`:'';}
+function wireDL(root){root.querySelectorAll('.dl').forEach(b=>b.onclick=e=>{e.stopPropagation();downloadMetric(b.dataset.metric);});}
+
 function refresh(){
   if(!hoodLayer) return;
   hoodLayer.setStyle(styleHood);
   let n=0; hoodLayer.eachLayer(l=>{ if(visible(l.feature.properties)) n++; });
   $('countpill').textContent=`${n} neighbourhoods shown`;
-  updateStats();
   $('legendTitle').textContent='Your practice fit';
   const bar=$('legendBar'); const ends=document.querySelector('.legend .ends');
   const foot=document.querySelector('.legend > div:last-child');
@@ -402,7 +425,7 @@ function openDetail(p){
   const pitch=p.pitch.map(t=>`<li>${t}</li>`).join('');
   const fit=optScore(p), drivers=topFactors(p);
   const n=x=>x!=null?(+x).toLocaleString():'–';
-  const fact=(v,k)=>`<div class="fact"><div class="fv num">${v}</div><div class="fk">${k}</div></div>`;
+  const fact=(v,k,id)=>`<div class="fact">${dlBtn(id)}<div class="fv num">${v}</div><div class="fk">${k}</div></div>`;
   const unr=unrostered(p);
   const edhint=p.ed_rate!=null?(p.ed_rate+'/1k'+(p.ed_trend!=null?(p.ed_trend>0?' ▲'+p.ed_trend:' ▼'+Math.abs(p.ed_trend)):'')):'–';
   const walkhint=(p.walkin_risk_band&&p.walkin_risk_band!=='unknown')?' · '+p.walkin_risk_band+' risk':'';
@@ -428,31 +451,31 @@ function openDetail(p){
 
     <div class="dsec">The opportunity — who still needs a doctor</div>
     <div class="facts">
-      ${fact(n(unr), 'un-rostered patients'+(p.enrol_rate_pct!=null?' ('+p.enrol_rate_pct+'% already enrolled)':''))}
-      ${fact(n(p.est_orphaned_patients), 'patients on a doctor aged 65+'+(p.retirement_measured?' ('+p.pct_on_65plus_doc+'% of enrolled)':''))}
-      ${fact(edhint, 'avoidable ER visits / 1,000 people')}
-      ${fact(n(p.future_residents), 'future residents ('+n(p.new_dwellings)+' new homes in permits)')}
-      ${fact(n(p.pop), 'residents today')}
+      ${fact(n(unr), 'un-rostered patients'+(p.enrol_rate_pct!=null?' ('+p.enrol_rate_pct+'% already enrolled)':''),'unrostered')}
+      ${fact(n(p.est_orphaned_patients), 'patients on a doctor aged 65+'+(p.retirement_measured?' ('+p.pct_on_65plus_doc+'% of enrolled)':''),'orphaned')}
+      ${fact(edhint, 'avoidable ER visits / 1,000 people','ed_rate')}
+      ${fact(n(p.future_residents), 'future residents ('+n(p.new_dwellings)+' new homes in permits)','future_residents')}
+      ${fact(n(p.pop), 'residents today','pop')}
     </div>
 
     <div class="dsec">Who lives here</div>
     <div class="facts">
-      ${fact((p.youth_share!=null?p.youth_share+'%':'–'), 'aged 20–39 · '+p.panel_profile)}
-      ${fact((p.senior_pct!=null?p.senior_pct+'%':'–'), 'seniors (65+)')}
-      ${fact((p.newcomer_pct!=null?p.newcomer_pct+'%':'–'), 'newcomers')}
-      ${fact(n(p.repro_pop), 'women aged 15–49')}
-      ${fact((p.mover_rate_5yr!=null?p.mover_rate_5yr+'%':'–'), 'moved in last 5 yrs (churn)')}
-      ${fact((p.pct_pre1980!=null?p.pct_pre1980+'%':'–'), 'housing built pre-1980')}
+      ${fact((p.youth_share!=null?p.youth_share+'%':'–'), 'aged 20–39 · '+p.panel_profile,'youth_share')}
+      ${fact((p.senior_pct!=null?p.senior_pct+'%':'–'), 'seniors (65+)','senior_pct')}
+      ${fact((p.newcomer_pct!=null?p.newcomer_pct+'%':'–'), 'newcomers','newcomer_pct')}
+      ${fact(n(p.repro_pop), 'women aged 15–49','repro_pop')}
+      ${fact((p.mover_rate_5yr!=null?p.mover_rate_5yr+'%':'–'), 'moved in last 5 yrs (churn)','mover_rate_5yr')}
+      ${fact((p.pct_pre1980!=null?p.pct_pre1980+'%':'–'), 'housing built pre-1980','pct_pre1980')}
     </div>
 
     <div class="dsec">What's already nearby — your competition</div>
     <div class="facts">
-      ${fact(n(p.fp_within_5km), 'family practices ≤5km')}
-      ${fact(n(p.team_near), 'primary-care teams ≤2km')}
-      ${fact(n(p.walkins_3km), 'walk-in clinics ≤3km'+walkhint)}
-      ${fact(n(p.ltc_near), 'long-term-care homes ≤2km')}
-      ${fact(n(p.women_supply_near), "women's-health clinics ≤2.5km")}
-      ${fact(n(p.sports_supply_near), 'physio / sports-med ('+n(p.sports_sites_near)+' athletic sites)')}
+      ${fact(n(p.fp_within_5km), 'family practices ≤5km','fp_within_5km')}
+      ${fact(n(p.team_near), 'primary-care teams ≤2km','team_near')}
+      ${fact(n(p.walkins_3km), 'walk-in clinics ≤3km'+walkhint,'walkins_3km')}
+      ${fact(n(p.ltc_near), 'long-term-care homes ≤2km','ltc_near')}
+      ${fact(n(p.women_supply_near), "women's-health clinics ≤2.5km",'women_supply_near')}
+      ${fact(n(p.sports_supply_near), 'physio / sports-med ('+n(p.sports_sites_near)+' athletic sites)','sports_supply_near')}
     </div>
 
     <div class="dsec">The pitch — for a landlord, retiring doctor, or Ontario Health Team</div>
@@ -478,6 +501,7 @@ function openDetail(p){
     </div>
   `;
   $('detail').classList.add('open');
+  wireDL($('detailBody'));
   const sl=findLayer(p.code);
   if(sl) showLabel(p,sl);
   hoodLayer.setStyle(styleHood);   // re-outline the selected neighbourhood
@@ -518,32 +542,11 @@ function renderTargets(){
   const t=feats.map(({p,fit,size})=>
     `<li data-code="${p.code}"><span class="tgname">${p.name}</span>`+
     `<span class="tgsize num">${fmtK(size)}</span><span class="tgfit num">${fit}</span></li>`).join('');
-  $('targets').innerHTML=`<li class="tghdr"><span class="tgname"></span><span class="tgsize">un-rostered</span><span class="tgfit">fit</span></li>`+t;
+  $('targets').innerHTML=`<li class="tghdr"><span class="tgname"></span><span class="tgsize">un-rostered ${dlBtn('unrostered')}</span><span class="tgfit">fit</span></li>`+t;
+  wireDL($('targets'));
   $('targets').querySelectorAll('li[data-code]').forEach(li=>li.onclick=()=>{
     const l=findLayer(li.dataset.code); if(l){openDetail(l.feature.properties);map.fitBounds(l.getBounds(),{maxZoom:14,padding:[40,40]});}
   });
-}
-
-function renderSources(){
-  const s=DATA.summary.sources;
-  let html='<p>No black box: every number traces to a real source or a documented assumption.</p><ul style="padding-left:16px">';
-  for(const k in s){html+=`<li><b>${s[k].label}</b> — ${s[k].org}, ${s[k].vintage}. <a href="${s[k].url}" target="_blank" rel="noopener">source</a></li>`;}
-  html+='</ul>';
-  html+=`<p class="flagwarn">Honest limits:</p><ul style="padding-left:16px">
-    <li><b>Retiring-practice supply is now MEASURED</b>, not estimated: the Ontario Community Health Profiles Partnership / ICES publishes, per neighbourhood (2024), the count and % of formally-enrolled patients whose family physician is aged 65+. That is the real orphaning pipeline. (We still don't have individual named doctors — CPSO bulk data is by-request and not for commercial use — but we no longer need the provincial-rate proxy; it's only a fallback if a neighbourhood lacks an Ontario Community Health Profiles Partnership value.)</li>
-    <li><b>Attachment gap</b> uses the measured Ontario Community Health Profiles Partnership formal-enrolment rate per neighbourhood; the un-rostered share includes some fee-for-service-attached patients, so read it as "where roster homes are scarce," a directional demand signal.</li>
-    <li>“Ontario Health Team boundaries” are drawn as <b>Local Health Integration Network sub-regions</b> (the published planning geography); true Ontario Health Team catchments are membership-based.</li>
-    <li>The Ministry’s priority-postal-code list isn’t open — “need” is our estimate from census (seniors, newcomers, low income, population vs existing team supply).</li>
-    <li>Ontario Health Team winnability follows the published <b>Interprofessional Primary Care Team call</b> criteria (attachment of unattached patients is the dominant, Ontario-Health-Team-gated factor) with hospital-anchored politics as friction — but each Ontario Health Team runs its own ranking, so confirm with the local decision framework.</li>
-    <li><b>Interprofessional Primary Care Team award-fit:</b> ${DATA.summary.ipct.awards_note}</li>
-    <li>Walk-in / outside-use risk uses <b>${DATA.summary.totals.osm_walkins} OpenStreetMap clinic points</b> — real but community-maintained, so verify locally.</li>
-    <li>Economics are editable, documented assumptions (Ontario Medical Association / Ministry of Health capitation, Toronto lease listings), not a live feed.</li>
-    <li><b>Unmet need</b> = measured ER visits per capita by neighbourhood (Ontario Community Health Profiles Partnership / ICES), trended across 2021-23 → 2023-25. High ER use is a proxy for weak primary-care access, not a perfect one (it also reflects acuity and demographics).</li>
-    <li><b>$/patient</b> is age-adjusted: each neighbourhood's real age mix × an approximate Ontario Medical Association / Ministry of Health age-sex capitation grid (editable). The shape — seniors worth multiples of young adults — is real; exact per-band dollars are approximate.</li>
-    <li><b>Attachment trend:</b> the Ontario Community Health Profiles Partnership publishes enrolment for 2024 only, so there's no multi-year attachment trend — "rising demand" instead uses census 5-year movers + the ER-visit trend + newcomers.</li>
-    <li><b>◆ Specialty layers:</b> ${DATA.summary.specialty.women_note}</li>
-    <li><b>◆ Sports:</b> ${DATA.summary.specialty.sports_note}</li></ul>`;
-  $('sources').innerHTML=html;
 }
 
 // Quick-start presets — set the design sliders (and model filter).
@@ -587,7 +590,7 @@ async function init(){
   }}).addTo(map);
   map.fitBounds(hoodLayer.getBounds(),{padding:[20,20]});
   renderDesigner();
-  renderTargets(); renderSources();
+  renderTargets();
   refresh();
 
   $('profile').onchange=()=>applyProfile($('profile').value);
