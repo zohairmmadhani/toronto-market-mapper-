@@ -174,14 +174,14 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
 .pos{color:var(--ok)}.neg{color:var(--crit)}
 .note{font-size:11px;color:var(--muted);margin-top:6px}
 .flagwarn{color:var(--warn);font-weight:600}
-.modelbox{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 12%,var(--panel)),var(--panel2));
-  border:1px solid var(--accent);border-radius:12px;padding:10px 12px;margin:10px 0}
+.modelbox{background:var(--panel2);
+  border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:10px 0}
 .modelbox .ml{font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:var(--accent-ink);font-weight:600}
 .modelbox .mv{font-size:17px;font-weight:700;margin:1px 0 4px;font-family:"Space Grotesk",sans-serif}
 .modelbox .mr{font-size:12px;color:var(--ink)}
 .modelbox .ms{font-size:11px;color:var(--muted);margin-top:5px}
 .specflag{font-size:11px;background:#db2777;color:#fff;border-radius:6px;padding:1px 7px;vertical-align:middle;font-family:Inter}
-.profilecard{border:1.5px solid var(--accent);background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 10%,var(--panel2)),var(--panel2))}
+.profilecard{border:1px solid var(--line);background:var(--panel2)}
 .profilecard h3{color:var(--accent-ink)}
 .profilecard select{font-size:14px;font-weight:600;padding:9px}
 .tabs{display:flex;gap:2px;margin:12px 0 10px;border-bottom:1px solid var(--line)}
@@ -257,46 +257,40 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
   .resizer{display:none}
 }
 
-/* ===== Iron-Man blueprint HUD skin ===== */
+/* ===== Professional frosted-glass skin over a full-bleed map ===== */
 body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
   background:
-    radial-gradient(1100px 760px at 72% -12%, rgba(32,120,200,.16), transparent 62%),
-    radial-gradient(900px 680px at -6% 112%, rgba(20,90,170,.12), transparent 60%),
+    radial-gradient(1100px 760px at 72% -12%, rgba(32,120,200,.10), transparent 62%),
     linear-gradient(var(--grid) 1px,transparent 1px) 0 0/132px 132px,
-    linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/132px 132px,
-    linear-gradient(var(--grid) 1px,transparent 1px) 0 0/26px 26px,
-    linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/26px 26px;}
+    linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/132px 132px;}
 .app{position:relative;z-index:1}
-/* frosted glass */
-header,.rail,.detail{backdrop-filter:blur(14px) saturate(1.35);-webkit-backdrop-filter:blur(14px) saturate(1.35)}
-.card,.mapctl{backdrop-filter:blur(12px) saturate(1.35);-webkit-backdrop-filter:blur(12px) saturate(1.35)}
-.card{box-shadow:var(--glow)}
-.detail{box-shadow:-8px 0 40px rgba(0,0,0,.5),var(--glow)}
-.mapctl{box-shadow:var(--glow)}
-/* HUD corner brackets on cards + overlays */
-.card,.mapctl{position:relative}
-.card::before,.card::after,.mapctl::before,.mapctl::after{content:"";position:absolute;width:12px;height:12px;border:1px solid var(--accent);opacity:.5;pointer-events:none}
-.card::before,.mapctl::before{top:-1px;left:-1px;border-right:0;border-bottom:0}
-.card::after,.mapctl::after{right:-1px;bottom:-1px;border-left:0;border-top:0}
-/* technical mono micro-labels */
-.card h3,.dsec,.tghdr,.dgrp,.acol .ah,.modelbox .ml,.ptile .pl,.collap summary,.countpill,.legend .ends,.brand .tag{font-family:var(--mono)}
-.brand h1{letter-spacing:.4px}
-/* glow accents */
-.chip.on{color:#04121c;box-shadow:0 0 14px rgba(56,214,255,.4)}
-.btn{color:#04121c;box-shadow:0 0 14px rgba(56,214,255,.35)}
-.mopt.on{box-shadow:var(--glow)}
-.eq .bcapsel,.eq.ffs .bffssel{color:#04121c;box-shadow:0 0 12px rgba(56,214,255,.32)}
-.logo{background:linear-gradient(135deg,var(--accent),#1f6feb);box-shadow:0 0 18px rgba(56,214,255,.45);color:#04121c}
-.fithead .fh-n{text-shadow:0 0 18px rgba(56,214,255,.5)}
-/* legend → top-center so neither panel covers it */
-.legend{left:50%;right:auto;top:12px;bottom:auto;transform:translateX(-50%);max-width:260px}
-/* schematic blue-tinted map */
+/* full-bleed map; glass panels float over it */
+.main{display:block}
+#map{position:absolute;inset:0;width:100%;height:100%}
+.rail{position:absolute;left:0;top:0;bottom:0;width:var(--railw,360px);z-index:1100;background:rgba(8,16,30,.44)}
+.detail{background:rgba(9,17,32,.66)}
+header,.rail,.detail,.card,.mapctl{backdrop-filter:blur(16px) saturate(1.2);-webkit-backdrop-filter:blur(16px) saturate(1.2)}
+.card{box-shadow:0 6px 20px rgba(0,0,0,.28)}
+.detail{box-shadow:-8px 0 36px rgba(0,0,0,.45)}
+.mapctl{box-shadow:0 6px 20px rgba(0,0,0,.3)}
+/* restrained mono micro-labels */
+.card h3,.dsec,.tghdr,.dgrp,.acol .ah,.modelbox .ml,.ptile .pl,.collap summary,.legend .ends,.brand .tag{font-family:var(--mono)}
+.brand h1{letter-spacing:.3px}
+.chip.on,.btn,.eq .bcapsel,.eq.ffs .bffssel{color:#04121c}
+.logo{background:linear-gradient(135deg,var(--accent),#1f6feb);color:#04121c}
+/* legend: draggable; top-center by default */
+.legend{left:50%;right:auto;top:12px;bottom:auto;transform:translateX(-50%);max-width:240px;cursor:grab;user-select:none}
+.legend.dragging{cursor:grabbing}
+/* keep the zoom control clear of the floating rail */
+.leaflet-top.leaflet-left{left:var(--railw,360px)}
+/* blue-tinted schematic map */
 .leaflet-container{background:#050b16}
-.leaflet-tile{filter:grayscale(1) brightness(.6) sepia(.5) hue-rotate(168deg) saturate(2.4) contrast(1.05)}
+.leaflet-tile{filter:grayscale(1) brightness(.62) sepia(.45) hue-rotate(168deg) saturate(2.2) contrast(1.04)}
 .leaflet-bar a{background:var(--panel)!important;color:var(--accent-ink)!important;border-color:var(--line)!important;backdrop-filter:blur(8px)}
-.leaflet-bar a:hover{background:rgba(56,214,255,.14)!important}
-.leaflet-control-attribution{background:rgba(5,11,22,.6)!important;color:var(--muted)!important}
+.leaflet-bar a:hover{background:rgba(56,214,255,.12)!important}
+.leaflet-control-attribution{background:rgba(5,11,22,.55)!important;color:var(--muted)!important}
 .leaflet-control-attribution a{color:var(--accent-ink)!important}
+@media(max-width:860px){ .rail{width:320px;max-width:88vw} .leaflet-top.leaflet-left{left:0} }
 </style>
 </head>
 <body>
@@ -307,7 +301,7 @@ header,.rail,.detail{backdrop-filter:blur(14px) saturate(1.35);-webkit-backdrop-
       <div class="logo">ME</div>
       <div>
         <h1>Market Explorer</h1>
-        <div class="tag" id="tagline">Toronto primary-care opportunity</div>
+        <div class="tag" id="tagline">Toronto primary care · <span id="hcount">158</span> shown</div>
       </div>
     </div>
     <div class="spacer"></div>
@@ -326,14 +320,13 @@ header,.rail,.detail{backdrop-filter:blur(14px) saturate(1.35);-webkit-backdrop-
 
       <div class="card">
         <h3>Biggest opportunities for your design</h3>
-        <div class="note" style="margin:0 0 6px">Top 10 by fit score — how well each neighbourhood matches your design (0–100). Click a row for the full profile.</div>
+        <div class="note" style="margin:0 0 6px">Top 10 by fit score (0–100). Click for the full profile.</div>
         <ul class="targetlist" id="targets"></ul>
       </div>
     </aside>
     <div class="resizer" id="railResize" title="Drag to resize"></div>
 
     <div id="map">
-      <div class="mapctl countpill" id="countpill">–</div>
       <div class="mapctl legend">
         <div style="font-size:12px;font-weight:600" id="legendTitle">Overall opportunity</div>
         <div class="bar" id="legendBar"></div>
@@ -364,11 +357,11 @@ async function loadJSON(p){
 
 // Sequential ramps (one hue family, light->dark for magnitude), with their own
 // steps for dark mode validated against the dark surface — not an auto-flip.
-// Heatmap: single red-hue family. Low = dim embers, high = blazing "on fire" red,
-// so the best-fit / highest-demand areas visibly burn hottest.
+// Heatmap: yellow → orange → red. Low fit/demand = yellow, high = deep red,
+// so the best-fit / highest-demand areas read hottest.
 const RAMP={
-  light:['#fff2ea','#fdd3bd','#fbab85','#f77e4f','#ee5226','#d62d0a','#a31703'],
-  dark :['#3a100b','#631811','#8f1e12','#bd2411','#e23512','#fb5216','#ff6a1e']
+  light:['#fff3b0','#ffe08a','#ffc24d','#ffa02e','#f9791f','#ec4a1b','#cf1414'],
+  dark :['#ffe066','#ffc233','#ffa31f','#ff7e1a','#f85a16','#e63414','#cc1414']
 };
 function isDark(){const a=document.documentElement.getAttribute('data-theme');
   return a==='dark'||(!a&&matchMedia('(prefers-color-scheme:dark)').matches);}
@@ -398,11 +391,12 @@ const FACTORS=[
  {k:'entry',lab:'Easy to enter',sig:p=>(p.stepin_score||0)/100},
  {k:'approval',lab:'Approval odds',sig:p=>(p.oht_winnability_score||0)/100},
  {k:'growth',lab:'Room to grow',sig:p=>((p.development_score||0)+(p.growth_score||0))/200},
+ {k:'gap',lab:'Supply–demand gap',sig:p=>(RANKF.gap||{})[p.code]??0},
 ];
 const FMAP=Object.fromEntries(FACTORS.map(f=>[f.k,f]));
 const WHOK=['kids','women','sports','seniors','newcomers'];
 const WHO=[{k:'kids',lab:'Children & families'},{k:'women',lab:"Women's health"},{k:'sports',lab:'Active / sports'},{k:'seniors',lab:'Seniors & complex'},{k:'newcomers',lab:'Newcomers'}];
-const BAKED={need:2,entry:1,approval:1,growth:1};   // always-on "what matters" blend
+const BAKED={gap:1};   // always-on opportunity = net supply–demand gap (competition/hospital/churn penalised)
 const DEFAULT_W={kids:0,women:0,sports:0,seniors:0,newcomers:0};
 let WEIGHTS={...DEFAULT_W}, RANKF={};
 const clamp01=x=>Math.max(0,Math.min(1,x));
@@ -411,6 +405,26 @@ function buildRanks(){
   RANKF.kids=pctRank(p=>(p.children_0_4||0)+0.4*(p.family_near||0));
   RANKF.seniors=pctRank(p=>(p.senior_pct||0)+0.15*(p.ltc_near||0));
   RANKF.newcomers=pctRank(p=>p.newcomer_pct);
+  // ---- Core opportunity = net supply–demand GAP ----
+  // Demand you could capture, minus competition, hospital pull and churn — the
+  // things that make a market hard to win. Each term is a 0–1 percentile rank.
+  const unros=p=>(p.pop||0)*(p.enrol_rate_pct!=null?(100-p.enrol_rate_pct)/100:0);
+  const R={
+    unros:pctRank(unros),             ed:pctRank(p=>p.ed_rate),
+    orph:pctRank(p=>p.est_orphaned_patients), fut:pctRank(p=>p.future_residents),
+    fp:pctRank(p=>p.fp_within_5km),    walk:pctRank(p=>p.walkins_3km),
+    team:pctRank(p=>p.team_near),      hosp:pctRank(p=>p.hospitals_3km),
+    mover:pctRank(p=>p.mover_rate_5yr)
+  };
+  const g=(m,c)=>(m[c]==null?0.5:m[c]);
+  const raw={};
+  DATA.hoods.features.forEach(f=>{const p=f.properties,c=p.code;
+    const demand = 0.46*g(R.unros,c)+0.24*g(R.ed,c)+0.18*g(R.orph,c)+0.12*g(R.fut,c);
+    const supply = 0.42*g(R.fp,c)+0.26*g(R.walk,c)+0.16*g(R.team,c)+0.16*g(R.hosp,c); // clinic + hospital density
+    const churn  = g(R.mover,c);                                                      // migratory / transient panel
+    raw[c] = demand - 0.65*supply - 0.30*churn - (p.oht_hospital_dominated?0.08:0);
+  });
+  RANKF.gap=pctRank(p=>raw[p.code]);   // re-rank the net gap so the map spreads 0–100
 }
 function whoActive(){return WHOK.filter(k=>WEIGHTS[k]>0);}
 function optScore(p){ // fit = how well it matches WHO you serve, blended with baked opportunity
@@ -435,19 +449,19 @@ function renderDesigner(){
 
 // ---- Entry model as an explained multiple-choice (filters the map) ----
 const MODELS=[
- {v:'',t:'Any entry model',d:'Show every neighbourhood, however you would start.'},
+ {v:'',t:'Any entry model',d:'Every neighbourhood, however you start.'},
  {v:'Family Health Organization succession',t:'Own a retiring practice',
-  d:'Buy out a retiring doctor’s independent practice and run it as your own, keeping the inherited roster. You bill through a Family Health Organization — a capitation contract (a set fee per patient), not an employer.',
-  req:'Needs a retiring practice to take over, plus 5+ other independent physicians to form the Family Health Organization billing group — you partner with them, you’re not hired by them.',
-  trade:'Upside: you own an instant book of business on steady capitation income. Blockers: you can’t found a solo Family Health Organization (the 6-physician rule), and nearby walk-in clinics can pull your patients and dock the continuity bonus that makes capitation pay.'},
+  d:'Take over a retiring doctor’s practice and its roster. Bill through a Family Health Organization — capitation (a set fee per patient), not a job.',
+  req:'Needs a practice to inherit + 5 other independent docs to form the FHO billing group (partners, not a boss).',
+  trade:'Upside: an instant roster on steady capitation. Blockers: no solo FHO (6-doc rule); joining a capitation group needs Ministry sign-off — managed-entry caps + co-location rules in some areas; rosters capped ~2,400/doc; walk-ins can dock the continuity bonus.'},
  {v:'Solo fee-for-service',pre:true,t:'Open your own clinic',
-  d:'Open and own your clinic from scratch, building the panel yourself and billing OHIP per visit (fee-for-service).',
-  req:'Needs capital for a lease and staff from day one, and patience while the panel fills.',
-  trade:'Upside: full control and all the upside where demand is real. Blockers: income ramps slowly with no capitation floor; you can’t sell equity to outside investors (corporate ownership of clinics is banned) or charge patients cash for OHIP-insured care.'},
+  d:'Open and own a clinic from scratch; bill OHIP per visit (fee-for-service).',
+  req:'Needs capital for lease + staff up front, and patience while the panel fills.',
+  trade:'Upside: full control, and no entry gate — no Ministry or neighbour sign-off to open. Blockers: slow ramp, no capitation floor; no outside equity (corporate ownership banned); no cash charges for insured care.'},
  {v:'Lower priority',t:'Lower priority',
-  d:'Our scoring finds weaker underlying opportunity here — demand is already fairly well-served, or entry is hard.',
+  d:'Weaker underlying opportunity — demand already served, or entry is hard.',
   req:'',
-  trade:'Shown for completeness; usually a crowded field or little unmet need.'}
+  trade:'Shown for completeness.'}
 ];
 let modelSel='';
 function modelMatch(p){
@@ -651,7 +665,7 @@ function refresh(){
   if(!hoodLayer) return;
   hoodLayer.setStyle(styleHood);
   let n=0; hoodLayer.eachLayer(l=>{ if(visible(l.feature.properties)) n++; });
-  $('countpill').textContent=`${n} neighbourhoods shown`;
+  {const hc=$('hcount'); if(hc)hc.textContent=n;}
   $('legendTitle').textContent='Your practice fit';
   const bar=$('legendBar'); const ends=document.querySelector('.legend .ends');
   const foot=document.querySelector('.legend > div:last-child');
@@ -693,7 +707,7 @@ function openDetail(p){
   const pitch=p.pitch.map(t=>`<li>${t}</li>`).join('');
   const fit=optScore(p);
   const whoOn=WHO.filter(c=>WEIGHTS[c.k]>0).map(c=>c.lab.toLowerCase());
-  const focusTxt=whoOn.length?('tuned to: '+whoOn.join(' · ')):'whole-market opportunity — unmet need · attachment gap · easy entry';
+  const focusTxt=whoOn.length?('tuned to: '+whoOn.join(' · ')):'net supply–demand gap — demand minus nearby clinics, hospital pull & churn';
   const n=x=>x!=null?(+x).toLocaleString():'–';
   const unr=unrostered(p);
   const notEnrol=(p.enrol_rate_pct!=null)?Math.round(100-p.enrol_rate_pct):null;
@@ -784,7 +798,7 @@ function openDetail(p){
         <div class="eqv big" id="v_net"></div></div>
       <div class="eqcompare" id="v_cmp"></div>
       <div class="note bcap" style="margin-top:8px">${DATA.summary.econ_assumptions.capitation_basis}</div>
-      <div class="note bffs" style="margin-top:8px">Fee-for-service: you bill OHIP per encounter — roughly a $37 periodic health exam up to richer intermediate-assessment and counselling codes. The ${'$'+CI.fee}/visit here is a rough blended average for this service mix; swap in your own billing profile. No enrolment needed and you keep walk-in revenue, but there's no capitation base, continuity bonus or after-hours premium underneath you.</div>
+      <div class="note bffs" style="margin-top:8px">Fee-for-service: bill OHIP per visit (~$37 for a basic exam, more for fuller assessments). The ${'$'+CI.fee}/visit here is a rough blended average — swap in your own. No enrolment needed, but no capitation base or bonuses either.</div>
       <div class="note">Lease: ${DATA.summary.econ_assumptions.lease_basis} Every figure is editable — change any number to pressure-test the deal.</div>
     </div>
 
@@ -817,8 +831,8 @@ function calcEst(){
   const intel=$('v_intensity');
   if(intel){
     intel.innerHTML = ffs
-      ? `<b>${CI.labs.join(' + ')}</b> ≈ <b>${CI.v} visits/patient/yr</b> (${CI.tags.join('; ')}). Here revenue scales directly with how often patients come in.`
-      : `<b>${CI.labs.join(' + ')}</b> ≈ <b>${CI.v} visits/patient/yr</b> (${CI.tags.join('; ')}). Capitation pays the same per enrolled patient regardless of visits — so a visit-heavy focus is more work per dollar (partly offset by premium/bonus codes). Flip to fee-for-service to let visit frequency drive revenue.`;
+      ? `<b>${CI.labs.join(' + ')}</b> ≈ <b>${CI.v} visits/patient/yr</b>. Revenue scales with visit frequency.`
+      : `<b>${CI.labs.join(' + ')}</b> ≈ <b>${CI.v} visits/patient/yr</b>. Capitation pays per patient regardless of visits — a visit-heavy focus is more work per dollar. Switch to fee-for-service to let visits drive revenue.`;
   }
   const rent=lease*sqft;
   // Visits drive your costs regardless of billing model: more throughput ⇒ more staff + provider capacity.
@@ -831,7 +845,7 @@ function calcEst(){
   const cap$=$('v_capacity');
   if(cap$){
     const over=provNeeded>prov;
-    cap$.innerHTML=`<b>Servicing load:</b> this panel generates ≈<b>${totalVisits.toLocaleString()} visits/yr</b>. A full-time provider handles ≈${visPerProv.toLocaleString()}, so you'd need ≈<b>${provNeeded}</b> provider${provNeeded===1?'':'s'} — you have ${prov} (<b class="${over?'neg':'pos'}">${util}% loaded</b>)${over?` <span class="caphot">→ add a provider or carry a smaller panel</span>`:''}.`;
+    cap$.innerHTML=`<b>Servicing load:</b> ≈<b>${totalVisits.toLocaleString()} visits/yr</b>. One provider handles ≈${visPerProv.toLocaleString()}; you need ≈<b>${provNeeded}</b>, have ${prov} (<b class="${over?'neg':'pos'}">${util}% loaded</b>)${over?` <span class="caphot">→ add a provider or shrink the panel</span>`:''}.`;
   }
   const overhead=Math.round(rev*(oh/100));
   const net=rev-rent-staff-overhead;
@@ -889,12 +903,32 @@ async function init(){
     l.on('mouseover',()=>l.setStyle({weight:2.4}));
     l.on('mouseout',()=>hoodLayer.resetStyle(l));
   }}).addTo(map);
-  map.fitBounds(hoodLayer.getBounds(),{padding:[20,20]});
+  const rw=(document.getElementById('rail')||{}).offsetWidth||360;
+  map.fitBounds(hoodLayer.getBounds(),{paddingTopLeft:[rw+20,24],paddingBottomRight:[24,24]});
   renderDesigner();
   renderModels();
   renderTargets();
   refresh();
+  dragLegend();
   $('spin').style.display='none';
+}
+
+// make the map legend free-draggable (it floats over the map)
+function dragLegend(){
+  const el=document.querySelector('.legend'); if(!el)return;
+  if(window.L&&L.DomEvent){L.DomEvent.disableClickPropagation(el);L.DomEvent.disableScrollPropagation(el);}
+  let sx,sy,ox,oy,on=false;
+  el.addEventListener('pointerdown',e=>{
+    on=true; el.classList.add('dragging'); el.setPointerCapture(e.pointerId);
+    const r=el.getBoundingClientRect(), pr=el.parentElement.getBoundingClientRect();
+    ox=r.left-pr.left; oy=r.top-pr.top;
+    el.style.left=ox+'px'; el.style.top=oy+'px'; el.style.right='auto'; el.style.bottom='auto'; el.style.transform='none';
+    sx=e.clientX; sy=e.clientY; e.preventDefault(); e.stopPropagation();
+  });
+  el.addEventListener('pointermove',e=>{ if(!on)return;
+    el.style.left=(ox+e.clientX-sx)+'px'; el.style.top=(oy+e.clientY-sy)+'px'; e.stopPropagation(); });
+  const end=()=>{on=false; el.classList.remove('dragging');};
+  el.addEventListener('pointerup',end); el.addEventListener('pointercancel',end);
 }
 
 // chrome
