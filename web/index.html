@@ -183,6 +183,8 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
           <option value="stepin_score">Ease of stepping in (team / FHO+)</option>
           <option value="continuity_score">Walk-in defensibility</option>
           <option value="oht_winnability_score">OHT permission-slip winnability</option>
+          <option value="women_health_score">◆ Women's-health demand gap</option>
+          <option value="sports_med_score">◆ Sports-medicine demand gap</option>
         </select>
         <div class="metricRow" id="tierChips">
           <span class="chip on" data-tier="A">Tier A</span>
@@ -202,6 +204,10 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
         <label><input type="checkbox" id="lNplc" checked> NP-Led Clinics</label>
         <label><input type="checkbox" id="lHosp"> Hospitals</label>
         <label><input type="checkbox" id="lSub"> Sub-region boundaries</label>
+        <div style="height:1px;background:var(--line);margin:6px 0"></div>
+        <label><input type="checkbox" id="lWomen"> ◆ Women's-health clinics</label>
+        <label><input type="checkbox" id="lSports"> ◆ Physio / sports-med</label>
+        <label><input type="checkbox" id="lFit"> ◆ Gyms / sports centres</label>
       </div>
 
       <div class="card">
@@ -294,7 +300,8 @@ function refresh(){
   $('countpill').textContent=`${n} neighbourhoods shown`;
   const names={opportunity_score:'Overall opportunity',need_score:'Access need / demand',
     retirement_score:'Retiring-practice supply',stepin_score:'Ease of stepping in',
-    continuity_score:'Walk-in defensibility',oht_winnability_score:'OHT winnability'};
+    continuity_score:'Walk-in defensibility',oht_winnability_score:'OHT winnability',
+    women_health_score:"Women's-health demand gap",sports_med_score:'Sports-medicine demand gap'};
   $('legendTitle').textContent=names[$('metric').value];
 }
 
@@ -320,6 +327,11 @@ function openDetail(p){
     ${scoreBar('Walk-in defensibility',p.continuity_score, p.walkin_risk_band==='unknown'?'(no data)':p.walkins_3km+' walk-ins · '+p.walkin_risk_band)}
     ${scoreBar('OHT permission-slip winnability',win)}
     <div class="note" style="margin-top:2px">Route in: <b>${p.stepin_route}</b></div>
+
+    <h3 style="margin:14px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted)">Specialty fit ◆</h3>
+    ${scoreBar("Women's-health demand gap",p.women_health_score, (p.repro_pop?p.repro_pop.toLocaleString()+' aged 15–49 · ':'')+p.women_supply_near+' clinics ≤2.5km')}
+    ${scoreBar('Sports-medicine demand gap',p.sports_med_score, p.fitness_near+' gyms ≤2km · '+p.sports_supply_near+' physio ≤2.5km')}
+    <div class="note">High = lots of specialty demand with little nearby specialty supply.</div>
 
     <h3 style="margin:14px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted)">The pitch (auto-written from the numbers)</h3>
     <ul class="pitch">${pitch}</ul>
@@ -403,7 +415,9 @@ function renderSources(){
     <li>The Ministry’s priority-postal-code list isn’t open — “need” is our estimate from census (seniors, newcomers, low income, population vs existing team supply).</li>
     <li>OHT winnability follows the published <b>IPCT call</b> criteria (attachment of unattached patients is the dominant, OHT-gated factor) with hospital-anchored politics as friction — but each OHT runs its own ranking, so confirm with the local decision framework.</li>
     <li>Walk-in / outside-use risk uses <b>${DATA.summary.totals.osm_walkins} OpenStreetMap clinic points</b> — real but community-maintained, so verify locally.</li>
-    <li>Economics are editable, documented assumptions (OMA/MOH capitation, Toronto lease listings), not a live feed.</li></ul>`;
+    <li>Economics are editable, documented assumptions (OMA/MOH capitation, Toronto lease listings), not a live feed.</li>
+    <li><b>◆ Specialty layers:</b> ${DATA.summary.specialty.women_note}</li>
+    <li><b>◆ Sports:</b> ${DATA.summary.specialty.sports_note}</li></ul>`;
   $('sources').innerHTML=html;
 }
 
@@ -438,6 +452,22 @@ function addFacilities(){
     `<div><span class="dot" style="background:${FAC[k].c}"></span>${FAC[k].label}</div>`).join('');
 }
 
+function addSpecialtyLayers(){
+  const specs={
+    lWomen:{arr:DATA.facilities.women_supply,c:'#db2777',label:"Women's-health clinic"},
+    lSports:{arr:DATA.facilities.sports_supply,c:'#ea580c',label:'Physio / sports-med'},
+    lFit:{arr:DATA.facilities.fitness,c:'#d97706',label:'Gym / sports centre'}
+  };
+  for(const id in specs){
+    const {arr,c,label}=specs[id];
+    const grp=L.layerGroup();
+    (arr||[]).forEach(x=>L.circleMarker([x.lat,x.lon],{radius:4,color:'#fff',weight:1,
+      fillColor:c,fillOpacity:.9}).bindTooltip(`<b>${label}</b><br>${x.name||''}`).addTo(grp));
+    const cb=$(id);
+    cb.onchange=()=>{ cb.checked?grp.addTo(map):map.removeLayer(grp); };
+  }
+}
+
 async function init(){
   const [summary,hoods,subs,facilities]=await Promise.all([
     loadJSON('summary.json'),loadJSON('neighbourhoods.geojson'),
@@ -469,7 +499,7 @@ async function init(){
   $('lSub').onchange=()=>{ $('lSub').checked?subLayer.addTo(map):map.removeLayer(subLayer); };
 
   map.fitBounds(hoodLayer.getBounds(),{padding:[20,20]});
-  addFacilities();
+  addFacilities(); addSpecialtyLayers();
   renderTargets(); renderSubRank(); renderSources();
   refresh();
 

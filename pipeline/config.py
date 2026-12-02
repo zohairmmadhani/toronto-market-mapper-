@@ -175,6 +175,23 @@ IPCT = dict(
 )
 
 # ----------------------------------------------------------------------------
+# Specialty vertical layers (for doctors with a specific focus)
+# These are SEPARATE "colour the map by" lenses — demand vs specialty supply —
+# not folded into the core family-practice-takeover opportunity score.
+# ----------------------------------------------------------------------------
+SPECIALTY = dict(
+    supply_radius_km=2.5,        # a specialty clinic "serves" this far
+    demand_facility_radius_km=2.0,  # sports: nearby gyms/sports centres = active population
+    supply_discount=0.40,        # how much nearby specialty supply reduces the gap score
+    women_note="Demand = reproductive-age population (15-49) + young children 0-4 "
+               "(maternity proxy) + newcomers (under-screened) + senior women (screening); "
+               "supply = OSM gynaecology / obstetrics / midwifery / fertility points. "
+               "Census has no sex split, so female counts are proxied by age-band totals.",
+    sports_note="Demand = active-age population (15-44) + density of gyms / sports centres "
+                "(OSM); supply = OSM physiotherapy / sports-medicine points.",
+)
+
+# ----------------------------------------------------------------------------
 # Opportunity scoring weights (0..1, need not sum to 1 — normalised at build)
 # Framed for a YOUNG MD looking to TAKE OVER a retiring practice.
 # ----------------------------------------------------------------------------

@@ -78,7 +78,9 @@ def load_neighbourhoods():
 # ---------------------------------------------------------------------------
 # 2. census demand variables  (transposed sheet: variables=rows, hoods=cols)
 # ---------------------------------------------------------------------------
-CENSUS_ROWS = {"pop": 3, "sr65": 19, "lim_pct": 178, "imm_recent": 333}
+CENSUS_ROWS = {"pop": 3, "sr65": 19, "lim_pct": 178, "imm_recent": 333,
+               "a0_4": 5, "a15_19": 9, "a20_24": 10, "a25_29": 11, "a30_34": 12,
+               "a35_39": 13, "a40_44": 14, "a45_49": 15}
 
 def load_census():
     import openpyxl
@@ -169,6 +171,40 @@ def load_osm():
 # ---------------------------------------------------------------------------
 # 4. governance: assign each neighbourhood to a LHIN sub-region
 # ---------------------------------------------------------------------------
+def load_specialty_osm():
+    """Classify specialty POIs: women's-health supply, sports/physio supply,
+    and fitness venues (sports-demand signal)."""
+    path = cpath("osm_spec.json")
+    women, sports, fitness = [], [], []
+    if not os.path.exists(path):
+        return women, sports, fitness
+    try:
+        d = json.load(open(path))
+    except Exception:
+        return women, sports, fitness
+    for el in d.get("elements", []):
+        if el["type"] == "node":
+            lat, lon = el.get("lat"), el.get("lon")
+        else:
+            c = el.get("center") or {}
+            lat, lon = c.get("lat"), c.get("lon")
+        if lat is None or lon is None:
+            continue
+        t = el.get("tags", {})
+        name = (t.get("name") or "").strip()
+        hc = t.get("healthcare", "")
+        spec = (t.get("healthcare:speciality") or "").lower()
+        leis = t.get("leisure", "")
+        rec = dict(name=name, lon=lon, lat=lat)
+        if leis in ("fitness_centre", "sports_centre"):
+            fitness.append(rec)
+        elif hc == "midwife" or any(k in spec for k in ("gyn", "obstet", "reproduct", "fertil")):
+            women.append(rec)
+        elif hc == "physiotherapist" or any(k in spec for k in ("physio", "sports")):
+            sports.append(rec)
+    return women, sports, fitness
+
+
 def load_subregions():
     gj = json.load(open(cpath("oh_lhin_subregions.geojson")))
     subs = []
@@ -214,6 +250,7 @@ def main():
     census = load_census()
     facilities = load_facilities()
     offices, walkins = load_osm()
+    women_sup, sports_sup, fitness = load_specialty_osm()
     subs = load_subregions()
 
     team_sites = [f for f in facilities if f["kind"] in ("fht", "chc", "nplc")]
@@ -244,6 +281,17 @@ def main():
         senior_pct = (sr65 / pop * 100) if pop else 0
         newcomer_pct = (imm / pop * 100) if pop else 0
 
+        # specialty demand age bands (totals; see SPECIALTY note on sex proxy)
+        repro = sum((c.get(k) or 0) for k in ("a15_19", "a20_24", "a25_29", "a30_34",
+                                              "a35_39", "a40_44", "a45_49"))
+        active = sum((c.get(k) or 0) for k in ("a15_19", "a20_24", "a25_29", "a30_34",
+                                               "a35_39", "a40_44"))
+        births0_4 = c.get("a0_4") or 0
+        SP = C.SPECIALTY
+        women_sup_near = count_within(h, women_sup, SP["supply_radius_km"])
+        sports_sup_near = count_within(h, sports_sup, SP["supply_radius_km"])
+        fitness_near = count_within(h, fitness, SP["demand_facility_radius_km"])
+
         sub = assign_subregion(h, subs)
 
         team_near = count_within(h, team_sites, C.SUPPLY["team_catchment_km"])
@@ -273,6 +321,9 @@ def main():
             walkins_3km=walk_within,
             solo_offices_obs=solo_obs,
             offices_in_hood=offices_in.get(code, 0),
+            repro_pop=int(repro), active_pop=int(active), children_0_4=int(births0_4),
+            women_supply_near=women_sup_near, sports_supply_near=sports_sup_near,
+            fitness_near=fitness_near,
             est_retiring_practices=round(est_retiring, 1),
             est_orphaned_patients=int(round(est_orphaned)),
         ))
@@ -395,6 +446,23 @@ def main():
         strong_ret = r["retirement_score"] >= C.TIER["retirement_strong"]
         r["tier"] = "A" if (strong_need and strong_ret) else ("B" if (strong_need or strong_ret) else "C")
 
+    # ---- specialty vertical layers (women's health, sports medicine) --------
+    SP = C.SPECIALTY
+    repro_rank = percentile_ranks(col("repro_pop"))
+    births_rank = percentile_ranks(col("children_0_4"))
+    active_rank = percentile_ranks(col("active_pop"))
+    fit_rank = percentile_ranks(col("fitness_near"))
+    wsup_rank = percentile_ranks(col("women_supply_near"))
+    ssup_rank = percentile_ranks(col("sports_supply_near"))
+    for i, r in enumerate(recs):
+        # women's health: reproductive-age + maternity + under-screened newcomers/seniors
+        wdemand = (0.42 * repro_rank[i] + 0.24 * births_rank[i] +
+                   0.18 * imm_rank[i] + 0.16 * sr_rank[i])
+        r["women_health_score"] = round(100 * wdemand * (1 - SP["supply_discount"] * wsup_rank[i]))
+        # sports medicine: active-age population + density of gyms/sports venues
+        sdemand = 0.55 * active_rank[i] + 0.45 * fit_rank[i]
+        r["sports_med_score"] = round(100 * sdemand * (1 - SP["supply_discount"] * ssup_rank[i]))
+
     # ---- auto-written pitch (young-MD takeover framing) -------------------
     for r in recs:
         r["pitch"] = write_pitch(r, sub_stats.get(r["subregion"], {}))
@@ -403,7 +471,8 @@ def main():
     for r in recs:
         r["econ_sample"] = econ_sample(r)
 
-    write_outputs(recs, hoods, subs, sub_stats, facilities, offices, walkins, osm_ok)
+    write_outputs(recs, hoods, subs, sub_stats, facilities, offices, walkins, osm_ok,
+                  women_sup, sports_sup, fitness)
     recs.sort(key=lambda r: -r["opportunity_score"])
     print(f"Built {len(recs)} neighbourhoods. OSM usable: {osm_ok} "
           f"(offices={len(offices)}, walkins={len(walkins)}).")
@@ -474,7 +543,9 @@ def write_pitch(r, sub):
     return p
 
 
-def write_outputs(recs, hoods, subs, sub_stats, facilities, offices, walkins, osm_ok):
+def write_outputs(recs, hoods, subs, sub_stats, facilities, offices, walkins, osm_ok,
+                  women_sup=None, sports_sup=None, fitness=None):
+    women_sup = women_sup or []; sports_sup = sports_sup or []; fitness = fitness or []
     os.makedirs(opath(""), exist_ok=True)
 
     # neighbourhoods as GeoJSON with all computed props
@@ -503,6 +574,9 @@ def write_outputs(recs, hoods, subs, sub_stats, facilities, offices, walkins, os
         facilities=facilities,
         osm_offices=offices,
         osm_walkins=walkins,
+        women_supply=women_sup,
+        sports_supply=sports_sup,
+        fitness=fitness,
     ), open(opath("facilities.json"), "w"))
 
     # summary / methodology / vintage
@@ -517,6 +591,7 @@ def write_outputs(recs, hoods, subs, sub_stats, facilities, offices, walkins, os
             team_sites=len([f for f in facilities if f["kind"] in ("fht", "chc", "nplc")]),
             hospitals=len([f for f in facilities if f["kind"] == "hospital"]),
             osm_offices=len(offices), osm_walkins=len(walkins),
+            women_supply=len(women_sup), sports_supply=len(sports_sup), fitness=len(fitness),
         ),
         tier_counts={t: sum(1 for r in recs if r["tier"] == t) for t in ("A", "B", "C")},
         top_targets=[dict(code=r["code"], name=r["name"], subregion=r["subregion"],
@@ -529,6 +604,7 @@ def write_outputs(recs, hoods, subs, sub_stats, facilities, offices, walkins, os
         retirement_assumptions=C.RETIREMENT,
         continuity=C.CONTINUITY,
         fho=C.FHO,
+        specialty=C.SPECIALTY,
         osm_usable=osm_ok,
         sources=C.SOURCES,
     )
