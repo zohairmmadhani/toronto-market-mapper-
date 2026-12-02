@@ -1,0 +1,525 @@
+"""
+THE BRAIN.  Joins every real layer, computes transparent blocker scores, writes
+the plain-English takeover pitch, and emits the JSON the web app reads.
+
+Run:  python pipeline/build.py
+
+No black box: every score is a simple, named combination of real numbers, and
+each neighbourhood carries the raw inputs so the UI can show its work.
+"""
+
+import json, os, csv, math, re
+from collections import defaultdict
+
+import config as C
+import geo
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+def cpath(name): return os.path.join(ROOT, C.CACHE_DIR, name)
+def opath(name): return os.path.join(ROOT, C.OUT_DIR, name)
+
+
+# ---------------------------------------------------------------------------
+# small stats helpers
+# ---------------------------------------------------------------------------
+def percentile_ranks(values):
+    """Map each value to its percentile rank in 0..1 (ties share average rank)."""
+    idx = sorted(range(len(values)), key=lambda i: values[i])
+    ranks = [0.0] * len(values)
+    i = 0
+    n = len(values)
+    while i < n:
+        j = i
+        while j + 1 < n and values[idx[j + 1]] == values[idx[i]]:
+            j += 1
+        avg = (i + j) / 2.0 / max(1, n - 1)
+        for k in range(i, j + 1):
+            ranks[idx[k]] = avg
+        i = j + 1
+    return ranks
+
+
+def norm_name(s):
+    return re.sub(r"[^a-z0-9]", "", (s or "").lower())
+
+
+def fnum(x):
+    if x is None:
+        return None
+    s = str(x).replace(",", "").strip()
+    if s in ("", "-", "..", "F", "x", "n/a", "N/A"):
+        return None
+    try:
+        return float(s)
+    except ValueError:
+        return None
+
+
+# ---------------------------------------------------------------------------
+# 1. neighbourhoods + centroids
+# ---------------------------------------------------------------------------
+def load_neighbourhoods():
+    gj = json.load(open(cpath("toronto_neighbourhoods.geojson")))
+    hoods = {}
+    for f in gj["features"]:
+        p = f["properties"]
+        code = str(p.get("AREA_SHORT_CODE") or p.get("AREA_LONG_CODE")).strip()
+        lon, lat = geo.polygon_centroid(f["geometry"])
+        hoods[code] = dict(
+            code=code,
+            name=p.get("AREA_NAME", "").strip(),
+            geometry=f["geometry"],
+            lon=lon, lat=lat,
+            area_km2=round(geo.polygon_area_km2(f["geometry"]), 3),
+        )
+    return hoods
+
+
+# ---------------------------------------------------------------------------
+# 2. census demand variables  (transposed sheet: variables=rows, hoods=cols)
+# ---------------------------------------------------------------------------
+CENSUS_ROWS = {"pop": 3, "sr65": 19, "lim_pct": 178, "imm_recent": 333}
+
+def load_census():
+    import openpyxl
+    wb = openpyxl.load_workbook(cpath("census_np2021.xlsx"), read_only=True, data_only=True)
+    ws = wb["hd2021_census_profile"]
+    rows = list(ws.iter_rows(min_row=1, max_row=max(CENSUS_ROWS.values()) + 1, values_only=True))
+    name_row = rows[0]
+    ncols = len(name_row)
+    out = {}  # keyed by normalised neighbourhood NAME (census numbers != geojson codes)
+    for col in range(1, ncols):
+        nm = name_row[col]
+        if not nm:
+            continue
+        rec = {k: fnum(rows[r][col]) for k, r in CENSUS_ROWS.items()}
+        out[norm_name(nm)] = rec
+    return out
+
+
+# ---------------------------------------------------------------------------
+# 3. facilities (Ontario Health points) + OSM offices/walk-ins
+# ---------------------------------------------------------------------------
+def _oh_points(fname, kind):
+    try:
+        gj = json.load(open(cpath(fname)))
+    except FileNotFoundError:
+        return []
+    pts = []
+    for f in gj.get("features", []):
+        pt = geo.feature_point(f)
+        if not pt:
+            continue
+        p = f["properties"]
+        name = (p.get("ENGLISH_NA") or p.get("ENGLISH__1") or p.get("NAME") or "").strip()
+        pts.append(dict(kind=kind, name=name, lon=pt[0], lat=pt[1]))
+    return pts
+
+
+def load_facilities():
+    fac = []
+    fac += _oh_points("oh_fht.geojson", "fht")
+    fac += _oh_points("oh_chc.geojson", "chc")
+    fac += _oh_points("oh_nplc.geojson", "nplc")
+    fac += _oh_points("oh_hospital.geojson", "hospital")
+    return fac
+
+
+def load_osm():
+    """Return (offices, walkins).
+    offices = family-practice / doctor points (amenity=doctors, healthcare=doctor).
+    walkins = walk-in / urgent / general clinics (amenity=clinic, healthcare=clinic) —
+              the outside-use venues that threaten the continuity bonus.
+    """
+    path = cpath(C.SOURCES["osm"]["file"])
+    offices, walkins = [], []
+    if not os.path.exists(path):
+        return offices, walkins
+    try:
+        d = json.load(open(path))
+    except Exception:
+        return offices, walkins
+    for el in d.get("elements", []):
+        if el["type"] == "node":
+            lat, lon = el.get("lat"), el.get("lon")
+        else:
+            c = el.get("center") or {}
+            lat, lon = c.get("lat"), c.get("lon")
+        if lat is None or lon is None:
+            continue
+        t = el.get("tags", {})
+        name = (t.get("name") or "").strip()
+        low = name.lower()
+        spec = (t.get("healthcare:speciality") or "").lower()
+        amen = t.get("amenity", "")
+        hc = t.get("healthcare", "")
+        explicit_walkin = ("walk" in low) or ("walk" in spec) or ("urgent" in low) \
+            or ("urgent" in spec) or (t.get("walk_in") == "yes")
+        is_clinic = amen == "clinic" or hc == "clinic"
+        is_office = amen == "doctors" or hc == "doctor"
+        is_solo = low.startswith("dr ") or low.startswith("dr.") or low.startswith("doctor ")
+        rec = dict(name=name, lon=lon, lat=lat, solo=is_solo, walkin=explicit_walkin)
+        if is_office and not is_clinic:
+            offices.append(rec)
+        else:  # clinics (and clinic-tagged offices) = potential outside-use venues
+            walkins.append(rec)
+    return offices, walkins
+
+
+# ---------------------------------------------------------------------------
+# 4. governance: assign each neighbourhood to a LHIN sub-region
+# ---------------------------------------------------------------------------
+def load_subregions():
+    gj = json.load(open(cpath("oh_lhin_subregions.geojson")))
+    subs = []
+    for f in gj["features"]:
+        p = f["properties"]
+        subs.append(dict(
+            name=(p.get("SR_NAME_ENG") or "").strip(),
+            lhin=p.get("LHIN"),
+            geometry=f["geometry"],
+        ))
+    return subs
+
+
+def assign_subregion(h, subs):
+    for s in subs:
+        if geo.point_in_geometry(h["lon"], h["lat"], s["geometry"]):
+            return s["name"]
+    # fallback: nearest sub-region centroid
+    best, bd = None, 1e9
+    for s in subs:
+        clon, clat = geo.polygon_centroid(s["geometry"])
+        d = geo.haversine_km(h["lat"], h["lon"], clat, clon)
+        if d < bd:
+            bd, best = d, s["name"]
+    return best
+
+
+def count_within(h, points, km):
+    return sum(1 for p in points if geo.haversine_km(h["lat"], h["lon"], p["lat"], p["lon"]) <= km)
+
+
+def nearest_km(h, points):
+    if not points:
+        return None
+    return round(min(geo.haversine_km(h["lat"], h["lon"], p["lat"], p["lon"]) for p in points), 2)
+
+
+# ---------------------------------------------------------------------------
+# main build
+# ---------------------------------------------------------------------------
+def main():
+    hoods = load_neighbourhoods()
+    census = load_census()
+    facilities = load_facilities()
+    offices, walkins = load_osm()
+    subs = load_subregions()
+
+    team_sites = [f for f in facilities if f["kind"] in ("fht", "chc", "nplc")]
+    hospitals = [f for f in facilities if f["kind"] == "hospital"]
+    # family-practice points for clustering = team sites + observed doctor offices
+    fp_points = team_sites + offices
+    osm_ok = len(offices) >= 20  # OSM considered usable
+
+    R = C.RETIREMENT
+    recs = []
+    for code, h in hoods.items():
+        c = census.get(norm_name(h["name"]), {})
+        pop = c.get("pop") or 0
+        sr65 = c.get("sr65") or 0
+        lim = c.get("lim_pct") or 0
+        imm = c.get("imm_recent") or 0
+        senior_pct = (sr65 / pop * 100) if pop else 0
+        newcomer_pct = (imm / pop * 100) if pop else 0
+
+        sub = assign_subregion(h, subs)
+
+        team_near = count_within(h, team_sites, C.SUPPLY["team_catchment_km"])
+        team_nearest = nearest_km(h, team_sites)
+        hosp_near = count_within(h, hospitals, 3.0)
+        fp_within = count_within(h, fp_points, C.FHO["cluster_radius_km"])
+        walk_within = count_within(h, walkins, C.CONTINUITY["radius_km"]) if osm_ok else None
+        solo_obs = sum(1 for o in offices if o["solo"]
+                       and geo.haversine_km(h["lat"], h["lon"], o["lat"], o["lon"]) <= 1.5)
+
+        # retirement estimate — population-anchored to provincial rates (robust)
+        est_fps = pop * 0.88 / R["avg_solo_roster"] if pop else 0
+        est_retiring = est_fps * R["pct_fps_65plus"]
+        est_orphaned = est_retiring * R["avg_solo_roster"]
+
+        team_per_10k = (team_near / pop * 10000) if pop else 0
+
+        recs.append(dict(
+            code=code, name=h["name"], lon=round(h["lon"], 5), lat=round(h["lat"], 5),
+            area_km2=h["area_km2"], subregion=sub,
+            pop=int(pop), senior_pct=round(senior_pct, 1), lowincome_pct=round(lim, 1),
+            newcomer_pct=round(newcomer_pct, 1),
+            team_near=team_near, team_nearest_km=team_nearest, team_per_10k=round(team_per_10k, 2),
+            hospitals_3km=hosp_near,
+            fp_within_5km=fp_within,
+            walkins_3km=walk_within,
+            solo_offices_obs=solo_obs,
+            est_retiring_practices=round(est_retiring, 1),
+            est_orphaned_patients=int(round(est_orphaned)),
+        ))
+
+    # ---- percentile-based scores (across the 158) --------------------------
+    def col(key): return [r[key] for r in recs]
+
+    sr_rank = percentile_ranks(col("senior_pct"))
+    lim_rank = percentile_ranks(col("lowincome_pct"))
+    imm_rank = percentile_ranks(col("newcomer_pct"))
+    pop_rank = percentile_ranks(col("pop"))
+    teamacc_rank = percentile_ranks(col("team_per_10k"))  # high = well supplied
+    ret_rank = percentile_ranks(col("est_retiring_practices"))
+
+    for i, r in enumerate(recs):
+        # NEED: demand up, existing team supply down
+        demand = (0.30 * sr_rank[i] + 0.22 * lim_rank[i] +
+                  0.20 * imm_rank[i] + 0.28 * pop_rank[i])
+        need = demand * (1 - 0.35 * teamacc_rank[i])   # discount where teams already dense
+        r["need_score"] = round(100 * need)
+        r["retirement_score"] = round(100 * ret_rank[i])
+
+        # CLUSTERING (FHO+ route): want >= min_physicians family-practice pts within radius
+        r["cluster_feasible"] = r["fp_within_5km"] >= C.FHO["min_physicians"]
+        r["clustering_score"] = round(100 * min(1.0, r["fp_within_5km"] / (2 * C.FHO["min_physicians"])))
+
+        # STEP-IN EASE (the Layer-1 balance): can you enter via an EXISTING funded
+        # team (join an FHT/CHC/NPLC) OR via an FHO+ you assemble? Either route works
+        # — and the IPCT funding stream does NOT require 6 physicians.
+        team_join = min(1.0, r["team_near"] / 2.0)         # 2+ nearby teams => easy join
+        fho_feas = min(1.0, r["fp_within_5km"] / (2 * C.FHO["min_physicians"]))
+        r["stepin_score"] = round(100 * max(team_join, fho_feas))
+        if r["team_near"] >= 1 and team_join >= fho_feas:
+            r["stepin_route"] = "join an existing funded team nearby"
+        elif r["cluster_feasible"]:
+            r["stepin_route"] = "assemble or join an FHO+ (6+ docs nearby)"
+        else:
+            r["stepin_route"] = "thin — NP-led/single-MD IPCT bid, or recruit partners"
+
+        # CONTINUITY (defensibility: higher = safer). Needs walk-in data.
+        r["continuity_confident"] = r["walkins_3km"] is not None
+
+    # continuity scored via percentile of walk-ins (only where we have data)
+    if any(r["continuity_confident"] for r in recs):
+        wk = [(r["walkins_3km"] or 0) for r in recs]
+        wk_rank = percentile_ranks(wk)
+        for i, r in enumerate(recs):
+            r["continuity_score"] = round(100 * (1 - wk_rank[i])) if r["continuity_confident"] else 50
+            band = "low"
+            for thr, lbl in C.CONTINUITY["bands"]:
+                if (r["walkins_3km"] or 0) >= thr:
+                    band = lbl
+            r["walkin_risk_band"] = band if r["continuity_confident"] else "unknown"
+    else:
+        for r in recs:
+            r["continuity_score"] = 50
+            r["walkin_risk_band"] = "unknown"
+
+    # ---- OHT winnability at sub-region level ------------------------------
+    by_sub = defaultdict(list)
+    for r in recs:
+        by_sub[r["subregion"]].append(r)
+    sub_stats = {}
+    for name, members in by_sub.items():
+        tot_pop = sum(m["pop"] for m in members) or 1
+        avg_need = sum(m["need_score"] for m in members) / len(members)
+        hosp = sum(m["hospitals_3km"] for m in members)
+        hosp_dom = hosp / (tot_pop / 100000)  # hospitals per 100k pop
+        sub_stats[name] = dict(pop=tot_pop, avg_need=avg_need, hosp_dom=hosp_dom,
+                               n=len(members),
+                               est_orphaned=sum(m["est_orphaned_patients"] for m in members))
+    names = list(sub_stats)
+    need_rank = percentile_ranks([sub_stats[n]["avg_need"] for n in names])
+    dom_rank = percentile_ranks([sub_stats[n]["hosp_dom"] for n in names])
+    for i, n in enumerate(names):
+        # IPCT reality: dominated by unattachment/high-need (quota + scoring),
+        # with hospital-anchored OHT politics as friction.
+        sub_stats[n]["winnability"] = round(100 * (
+            C.IPCT["weight_need"] * need_rank[i] +
+            C.IPCT["weight_hospital_friction"] * (1 - dom_rank[i])))
+        sub_stats[n]["hospital_dominated"] = dom_rank[i] > 0.6
+    for r in recs:
+        r["oht_winnability_score"] = sub_stats[r["subregion"]]["winnability"]
+        r["oht_hospital_dominated"] = sub_stats[r["subregion"]]["hospital_dominated"]
+
+    # ---- economics (lease tier by distance to core) -----------------------
+    E = C.ECON
+    for r in recs:
+        dcore = geo.haversine_km(r["lat"], r["lon"], C.CORE["lat"], C.CORE["lon"])
+        downtown = dcore <= 6.0
+        r["lease_sqft"] = E["lease_downtown_sqft"] if downtown else E["lease_suburb_sqft"]
+        r["lease_tier"] = "core" if downtown else "inner-suburb"
+
+    pr = percentile_ranks([r["lease_sqft"] for r in recs])
+    for i, r in enumerate(recs):
+        r["econ_pressure_score"] = round(100 * (1 - pr[i]))  # higher = less rent pressure
+
+    # ---- opportunity score + tier -----------------------------------------
+    W = C.WEIGHTS
+    wsum = sum(W.values())
+    for r in recs:
+        opp = (W["need"] * r["need_score"] + W["retirement"] * r["retirement_score"] +
+               W["stepin"] * r["stepin_score"] +
+               W["oht_winnability"] * r["oht_winnability_score"] +
+               W["continuity"] * r["continuity_score"]) / wsum
+        r["opportunity_score"] = round(opp)
+        strong_need = r["need_score"] >= C.TIER["need_strong"]
+        strong_ret = r["retirement_score"] >= C.TIER["retirement_strong"]
+        r["tier"] = "A" if (strong_need and strong_ret) else ("B" if (strong_need or strong_ret) else "C")
+
+    # ---- auto-written pitch (young-MD takeover framing) -------------------
+    for r in recs:
+        r["pitch"] = write_pitch(r, sub_stats.get(r["subregion"], {}))
+
+    # ---- economics baseline sample ----------------------------------------
+    for r in recs:
+        r["econ_sample"] = econ_sample(r)
+
+    write_outputs(recs, hoods, subs, sub_stats, facilities, offices, walkins, osm_ok)
+    recs.sort(key=lambda r: -r["opportunity_score"])
+    print(f"Built {len(recs)} neighbourhoods. OSM usable: {osm_ok} "
+          f"(offices={len(offices)}, walkins={len(walkins)}).")
+    print("Top 8 opportunities:")
+    for r in recs[:8]:
+        print(f"  {r['opportunity_score']:3d}  Tier {r['tier']}  {r['name']} "
+              f"({r['subregion']}) — need {r['need_score']}, retire {r['retirement_score']}, "
+              f"cluster {r['clustering_score']}, OHT {r['oht_winnability_score']}")
+
+
+def econ_sample(r):
+    E = C.ECON
+    roster = C.RETIREMENT["avg_solo_roster"]
+    gross = roster * E["capitation_base_per_patient"]
+    lease = r["lease_sqft"] * E["clinic_sqft"]
+    moa = E["moa_salary"]
+    owner_net = gross - lease - moa
+    associate_net = round(gross * E["associate_split"])
+    return dict(roster=roster, gross=int(gross), lease=int(lease), moa=int(moa),
+                owner_net=int(owner_net), associate_net=associate_net,
+                delta=int(owner_net - associate_net))
+
+
+def write_pitch(r, sub):
+    p = []
+    p.append(
+        f"{r['name']} has about {r['pop']:,} residents, {r['senior_pct']}% of them seniors "
+        f"— a population that leans heavily on a family doctor."
+    )
+    p.append(
+        f"We estimate ~{r['est_retiring_practices']:.0f} family practices here are led by a "
+        f"physician likely to retire within {C.RETIREMENT['horizon_years']} years "
+        f"(ICES: {int(C.RETIREMENT['pct_fps_65plus']*100)}% of family doctors are 65+), "
+        f"putting roughly {r['est_orphaned_patients']:,} patients at risk of losing their doctor "
+        f"— a ready-made roster to take over instead of building one from zero."
+    )
+    p.append(
+        f"Stepping in here: {r['stepin_route']}. {r['team_near']} funded team clinic(s) sit within "
+        f"{C.SUPPLY['team_catchment_km']:.0f} km and {r['fp_within_5km']} family-practice points within "
+        f"{C.FHO['cluster_radius_km']:.0f} km (FHO+ needs {C.FHO['min_physicians']}). Remember the "
+        f"IPCT funding stream can be NP-led or single-physician — you don't need 6 docs to win salaried staff."
+    )
+    if r["walkin_risk_band"] == "unknown":
+        p.append("Walk-in density could not be measured here (map data gap) — verify locally "
+                 "before counting on the continuity bonus.")
+    else:
+        p.append(
+            f"Walk-in clinics nearby: {r['walkins_3km']} within {C.CONTINUITY['radius_km']:.0f} km "
+            f"({r['walkin_risk_band']} outside-use risk). Offer same-day access to protect the "
+            f"{C.CONTINUITY['continuity_threshold_pct']}% continuity bonus and avoid the "
+            f"up-to-{C.CONTINUITY['max_clawback_pct']}% clawback."
+        )
+    dom = "hospital-dominated (tougher endorsement politics)" if r["oht_hospital_dominated"] else "community-led"
+    p.append(
+        f"Permission slip: this is the {r['subregion']} sub-region ({dom}). The IPCT funding call is "
+        f"scored mainly on attaching unattached patients and is gated by the OHT — so bring a succession "
+        f"plan that absorbs the ~{sub.get('est_orphaned', 0):,} patients its retiring doctors will orphan, "
+        f"and the OHT has a direct reason to spend one of its submission slots on you."
+    )
+    es = econ_sample(r)
+    p.append(
+        f"Takeover math (editable): a ~{es['roster']:,}-patient inherited roster ≈ "
+        f"${es['gross']:,} gross capitation; after ~${es['lease']:,} {r['lease_tier']} lease and "
+        f"${es['moa']:,} staff, est. net ~${es['owner_net']:,} as owner vs ~${es['associate_net']:,} "
+        f"on a 70/30 associate split."
+    )
+    return p
+
+
+def write_outputs(recs, hoods, subs, sub_stats, facilities, offices, walkins, osm_ok):
+    os.makedirs(opath(""), exist_ok=True)
+
+    # neighbourhoods as GeoJSON with all computed props
+    feats = []
+    for r in recs:
+        g = hoods[r["code"]]["geometry"]
+        props = {k: v for k, v in r.items()}
+        feats.append(dict(type="Feature", geometry=g, properties=props))
+    json.dump(dict(type="FeatureCollection", features=feats),
+              open(opath("neighbourhoods.geojson"), "w"))
+
+    # sub-region polygons (governance overlay)
+    sfeats = []
+    for s in subs:
+        st = sub_stats.get(s["name"], {})
+        sfeats.append(dict(type="Feature", geometry=s["geometry"], properties=dict(
+            name=s["name"], lhin=s["lhin"],
+            winnability=st.get("winnability"), avg_need=round(st.get("avg_need", 0)),
+            hospital_dominated=st.get("hospital_dominated"),
+            est_orphaned=st.get("est_orphaned"), pop=st.get("pop"))))
+    json.dump(dict(type="FeatureCollection", features=sfeats),
+              open(opath("subregions.geojson"), "w"))
+
+    # facilities for map markers
+    json.dump(dict(
+        facilities=facilities,
+        osm_offices=offices,
+        osm_walkins=walkins,
+    ), open(opath("facilities.json"), "w"))
+
+    # summary / methodology / vintage
+    ranked = sorted(recs, key=lambda r: -r["opportunity_score"])
+    summary = dict(
+        city=C.CITY, province=C.PROVINCE, build_date=C.BUILD_DATE,
+        n_neighbourhoods=len(recs),
+        totals=dict(
+            population=sum(r["pop"] for r in recs),
+            est_retiring_practices=round(sum(r["est_retiring_practices"] for r in recs)),
+            est_orphaned_patients=sum(r["est_orphaned_patients"] for r in recs),
+            team_sites=len([f for f in facilities if f["kind"] in ("fht", "chc", "nplc")]),
+            hospitals=len([f for f in facilities if f["kind"] == "hospital"]),
+            osm_offices=len(offices), osm_walkins=len(walkins),
+        ),
+        tier_counts={t: sum(1 for r in recs if r["tier"] == t) for t in ("A", "B", "C")},
+        top_targets=[dict(code=r["code"], name=r["name"], subregion=r["subregion"],
+                          opportunity=r["opportunity_score"], tier=r["tier"])
+                     for r in ranked[:15]],
+        subregions=[dict(name=n, **{k: v for k, v in st.items()}) for n, st in
+                    sorted(sub_stats.items(), key=lambda kv: -(kv[1].get("winnability") or 0))],
+        weights=C.WEIGHTS,
+        econ_assumptions=C.ECON,
+        retirement_assumptions=C.RETIREMENT,
+        continuity=C.CONTINUITY,
+        fho=C.FHO,
+        osm_usable=osm_ok,
+        sources=C.SOURCES,
+    )
+    json.dump(summary, open(opath("summary.json"), "w"), default=str)
+
+    # CSV lead list
+    cols = ["code", "name", "subregion", "tier", "opportunity_score", "need_score",
+            "retirement_score", "clustering_score", "continuity_score",
+            "oht_winnability_score", "pop", "senior_pct", "lowincome_pct",
+            "newcomer_pct", "est_retiring_practices", "est_orphaned_patients",
+            "fp_within_5km", "walkins_3km", "team_near", "lease_tier"]
+    with open(opath("leads.csv"), "w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=cols, extrasaction="ignore")
+        w.writeheader()
+        for r in ranked:
+            w.writerow(r)
+
+
+if __name__ == "__main__":
+    main()

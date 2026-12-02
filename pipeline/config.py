@@ -132,28 +132,61 @@ SUPPLY = dict(
 # every one of them in the UI.  Each carries a plain-English basis.
 # ----------------------------------------------------------------------------
 ECON = dict(
-    capitation_base_per_patient=165,   # $/rostered patient/yr, age-sex blended FHO base (approx.)
-    capitation_basis="Approx. blended FHO/FHO+ age-sex adjusted base capitation per rostered patient per year.",
-    lease_downtown_sqft=70,            # $/sqft/yr gross, Class B medical, core
-    lease_suburb_sqft=45,              # $/sqft/yr gross, inner suburbs
-    lease_basis="Toronto Class B medical retail, gross (incl. TMI); core vs inner-suburb range.",
+    # Capitation: OMA/MOH age-sex adjusted FHO/FHO+ base = ~$164/patient/yr effective
+    # Apr 1 2024, plus an acuity modifier add-on, plus a Dec 2024 temporary +9.95%.
+    # We use $164 base and surface the rest as notes so the user can adjust.
+    capitation_base_per_patient=164,
+    capitation_basis="FHO/FHO+ age-sex adjusted base capitation, ~$164/patient/yr (OMA/MOH, eff. Apr 1 2024). "
+                     "Excludes the acuity modifier, the comprehensive-care capitation, enrolment/bonus codes, "
+                     "and the Dec-2024 temporary +9.95% — all adjustable in the estimator.",
+    # Lease: Toronto medical = net rent + TMI. Observed 2024-25 listings: net ~$20-45/sqft,
+    # TMI ~$15-22/sqft -> all-in gross ~$40-67/sqft. Core higher than inner-suburb.
+    lease_downtown_sqft=64,
+    lease_suburb_sqft=42,
+    lease_basis="All-in gross (net rent + TMI) for Class B medical, Toronto 2024-25 asking listings "
+                "(net ~$20-45 + TMI ~$15-22/sqft). Core vs inner-suburb.",
     clinic_sqft=2000,                  # typical 2-3 provider clinic footprint
-    moa_salary=55000,                  # medical office assistant fully-loaded
-    moa_per_providers=2,               # 1 MOA per 2 providers
+    moa_salary=52000,                  # medical office assistant fully-loaded (Toronto)
+    moa_per_providers=2,               # ~1 MOA per 2 providers
+    rn_salary=90000,                   # RN fully-loaded (for team models)
     associate_split=0.70,              # the 70/30 associate deal they are leaving
-    moa_basis="MOA fully-loaded salary at Toronto rates; ~1 per 2 providers.",
+    overhead_pct_note="Owner also carries EMR, supplies, insurance, utilities (~10-15% of gross) "
+                      "not itemised in the baseline — subtract separately for a full net.",
+    moa_basis="MOA fully-loaded ~$52k, ~1 per 2 providers; RN ~$90k (Toronto rates).",
+)
+
+# ----------------------------------------------------------------------------
+# Layer 3 — OHT "permission slip" (IPCT funding) winnability
+# ----------------------------------------------------------------------------
+# Grounded in Ontario Health's Interprofessional Primary Care Team (IPCT) calls
+# (2025-26 / 2026-27).  Proposals are scored on THREE published pillars:
+#   1. Primary-care ATTACHMENT — net new attachment of unattached people in
+#      identified high-need postal codes + Health Care Connect waitlist (dominant).
+#   2. Readiness to implement.
+#   3. Team principles (connected, convenient, inclusive, ...).
+# And the process is OHT-GATED: each OHT/PCN gets a submission quota based on how
+# many people in its area are unattached.  Eligible models: FHT, CHC, NP-Led
+# Clinic, Indigenous PHC — i.e. an NP-led or single-physician team qualifies; you
+# do NOT need to assemble 6 physicians for this stream (that is the FHO+ rule).
+IPCT = dict(
+    weight_need=0.72,        # unattachment / high-need postal codes (the dominant criterion)
+    weight_hospital_friction=0.28,  # hospital-anchored OHT politics = harder to be picked
+    source="Ontario Health IPCT Call for Proposals 2025-26 / 2026-27; OHT decision frameworks (e.g. Scarborough OHT).",
 )
 
 # ----------------------------------------------------------------------------
 # Opportunity scoring weights (0..1, need not sum to 1 — normalised at build)
 # Framed for a YOUNG MD looking to TAKE OVER a retiring practice.
 # ----------------------------------------------------------------------------
+# Framed around the Layer-1 BALANCE: you want retiring capacity to TAKE OVER
+# (orphaned rosters) AND enough existing team scaffolding to STEP INTO easily,
+# in a high-need area the OHT will endorse, that you can defend from walk-ins.
 WEIGHTS = dict(
-    need=0.34,            # unmet demand / access gap (want HIGH)
-    retirement=0.26,      # density of winding-down solo practices to take over (want HIGH)
-    clustering=0.16,      # can you assemble/join an FHO+ (want HIGH)
-    oht_winnability=0.12, # likely to win the OHT "permission slip" (want HIGH)
-    continuity=0.12,      # walk-in clawback risk (want LOW -> inverted)
+    need=0.30,            # unmet demand / access gap (want HIGH)
+    retirement=0.24,      # density of winding-down solo practices to take over (want HIGH)
+    stepin=0.16,          # ease of entering via an existing funded team OR an FHO+ (want HIGH)
+    oht_winnability=0.18, # likely to win the OHT "permission slip" / IPCT funding (want HIGH)
+    continuity=0.12,      # walk-in clawback defensibility (want HIGH -> already inverted)
 )
 
 # Priority tiers (simple, explainable booleans combined)
