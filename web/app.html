@@ -226,6 +226,15 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
 .awardfit{display:flex;align-items:center;gap:10px;margin:8px 0 2px;padding:8px 11px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
 .awardfit .afn{font-family:"Space Grotesk",sans-serif;font-size:20px;font-weight:700;color:var(--accent);line-height:1}
 .awardfit .aft{font-size:11px;color:var(--muted);line-height:1.35}
+.gapnote{margin:4px 0 2px;font-size:11.5px;color:var(--ink);line-height:1.4}
+.gapnote b{font-family:"Space Grotesk",sans-serif;font-size:13px}
+.gapnote span{color:var(--muted);font-size:10.5px}
+.ptile .pgov{margin-top:6px;color:var(--muted);font-size:11px;list-style:none;margin-left:-16px;padding-top:5px;border-top:1px dashed var(--line)}
+.ptile .pgov b{color:var(--ink)}
+.legkeys{display:flex;flex-direction:column;gap:3px;margin-top:7px;padding-top:6px;border-top:1px solid var(--line)}
+.legkeys .lk{display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--muted)}
+.legkeys .dot{width:9px;height:9px;border-radius:50%;flex:0 0 auto;box-shadow:0 0 0 1px rgba(0,0,0,.2)}
+.tgsel{outline:2px solid var(--accent);outline-offset:-2px}
 .dsec{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);margin:16px 0 7px;padding-bottom:4px;border-bottom:1px solid var(--line)}
 .fithead{display:flex;align-items:center;gap:12px;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 14%,var(--panel)),var(--panel2));border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0}
 .fithead .fh-n{font-size:34px;font-weight:800;font-family:"Space Grotesk",sans-serif;line-height:1;color:var(--accent)}
@@ -333,7 +342,12 @@ header,.rail,.detail,.card,.mapctl{backdrop-filter:blur(16px) saturate(1.2);-web
         <div style="font-size:12px;font-weight:600" id="legendTitle">Overall opportunity</div>
         <div class="bar" id="legendBar"></div>
         <div class="ends"><span>0</span><span>50</span><span>100</span></div>
-        <div style="font-size:10px;color:var(--muted);margin-top:3px">percentile across 158 neighbourhoods</div>
+        <div style="font-size:10px;color:var(--muted);margin-top:3px" id="legendFoot">percentile across 158 neighbourhoods</div>
+        <div class="legkeys">
+          <span class="lk"><i class="dot" style="background:#37c2a6"></i>Funded team clinics</span>
+          <span class="lk"><i class="dot" style="background:#ff7a5c"></i>Hospitals</span>
+          <span class="lk"><i class="dot" style="background:#d07bff"></i>Women's-health clinics</span>
+        </div>
       </div>
       <div id="spin"><div class="sp"></div></div>
     </div>
@@ -399,7 +413,7 @@ const WHOK=['kids','women','sports','seniors','newcomers'];
 const WHO=[{k:'kids',lab:'Children & families'},{k:'women',lab:"Women's health"},{k:'sports',lab:'Active / sports'},{k:'seniors',lab:'Seniors & complex'},{k:'newcomers',lab:'Newcomers'}];
 const BAKED={gap:1};   // always-on opportunity = net supply–demand gap (competition/hospital/churn penalised)
 const DEFAULT_W={kids:0,women:0,sports:0,seniors:0,newcomers:0};
-let WEIGHTS={...DEFAULT_W}, RANKF={};
+let WEIGHTS={...DEFAULT_W}, RANKF={}, RAWGAP={}, GAPRANGE={min:0,max:1};
 const clamp01=x=>Math.max(0,Math.min(1,x));
 function pctRank(acc){const a=DATA.hoods.features.map(f=>({c:f.properties.code,v:acc(f.properties)})).filter(x=>x.v!=null).sort((x,y)=>x.v-y.v);const m={};a.forEach((x,i)=>m[x.c]=a.length>1?i/(a.length-1):0.5);return m;}
 function buildRanks(){
@@ -431,8 +445,12 @@ function buildRanks(){
     raw[c] = demand + 0.15*g(R.award,c) - 0.65*supply - 0.30*churn - (p.oht_hospital_dominated?0.08:0);
   });
   RANKF.gap=pctRank(p=>raw[p.code]);   // re-rank the net gap so the map spreads 0–100
+  RAWGAP=raw;                          // keep the actual composite value so deltas are visible
+  const vals=Object.values(raw); GAPRANGE={min:Math.min(...vals),max:Math.max(...vals)};
 }
 function awardFit(p){return Math.round(((RANKF.award||{})[p.code]??0)*100);}
+function gapVal(p){return RAWGAP[p.code]??0;}
+function gapFmt(x){return (x>=0?'+':'')+x.toFixed(2);}
 function whoActive(){return WHOK.filter(k=>WEIGHTS[k]>0);}
 function optScore(p){ // fit = how well it matches WHO you serve, blended with baked opportunity
   const who=whoActive();
@@ -450,7 +468,7 @@ function renderDesigner(){
     const k=b.dataset.k;
     if(k==='__all') WHOK.forEach(x=>WEIGHTS[x]=0);
     else WEIGHTS[k]=WEIGHTS[k]>0?0:1;
-    renderDesigner(); renderTargets(); refresh();
+    renderDesigner(); applyDesign();   // re-spotlight the new #1 for this design
   });
 }
 
@@ -458,17 +476,17 @@ function renderDesigner(){
 const MODELS=[
  {v:'',t:'Any entry model',d:'Every neighbourhood, however you start.'},
  {v:'Family Health Organization succession',t:'Own a retiring practice',
-  d:'Take over a retiring doctor’s practice and its roster. Bill through a Family Health Organization — capitation (a set fee per patient), not a job.',
-  req:'Needs a practice to inherit + 5 other independent docs to form the FHO billing group (partners, not a boss).',
-  trade:'Upside: an instant roster on steady capitation. Blockers: no solo FHO (6-doc rule); joining a capitation group needs Ministry sign-off — managed-entry caps + co-location rules in some areas; rosters capped ~2,400/doc; walk-ins can dock the continuity bonus.'},
- {v:'Solo fee-for-service',pre:true,t:'Open your own clinic (fee-for-service)',
-  d:'Open and own a clinic from scratch; bill OHIP per visit (fee-for-service).',
-  req:'Needs capital for lease + staff up front, and patience while the panel fills.',
-  trade:'Upside: full control, and no entry gate — no Ministry or neighbour sign-off to open. Blockers: slow ramp, no capitation floor; no outside equity (corporate ownership banned); no cash charges for insured care.'},
+  d:'Inherit a retiring doctor’s roster; bill capitation through a Family Health Organization.',
+  req:'A practice to inherit + 5 other independent docs to form the FHO group.',
+  trade:'Instant roster, steady capitation. But: no solo FHO (6-doc rule), Ministry sign-off, managed-entry caps, ~2,400 patients/doc.'},
+ {v:'Solo fee-for-service',pre:true,t:'Open your own clinic (FFS)',
+  d:'Build a clinic from scratch; bill OHIP per visit.',
+  req:'Capital for lease + staff, and patience while the panel fills.',
+  trade:'Full control, no entry gate. But: slow ramp, no capitation floor, no outside investors.'},
  {v:'greenfield-cap',fn:p=>!p.oht_hospital_dominated,t:'Open a new capitation practice',
-  d:'Start a brand-new independent practice that bills capitation (a set fee per enrolled patient), not just per visit. Two routes: a solo Comprehensive Care Model (CCM) contract — fee-for-service plus a small monthly per-patient top-up — or forming / joining a Family Health Organization or Network group.',
-  req:'CCM: open to most family docs, modest capitation. Full FHO/FHN capitation: Ministry sign-off (managed-entry), and the group route needs other independent docs to join with.',
-  trade:'Upside: a per-patient income floor without inheriting someone else’s practice. Blockers: managed-entry caps limit new capitation spots in some areas; hospital-dominated Ontario Health Teams (hidden here) are the hardest to enter.'},
+  d:'Build a new practice that earns capitation — via a solo CCM contract (FFS + a per-patient top-up) or joining/forming an FHO/FHN group.',
+  req:'CCM: open to most docs. Full capitation: Ministry sign-off (managed-entry) + a group to join.',
+  trade:'A per-patient income floor without inheriting a practice. But: managed-entry caps limit new seats; hospital-dominated OHTs are hardest to enter.'},
  {v:'Lower priority',t:'Lower priority',
   d:'Weaker underlying opportunity — demand already served, or entry is hard.',
   req:'',
@@ -493,7 +511,7 @@ function renderModels(){
        <div class="mt">${m.t} <span class="mc">${modelCount(m)}</span></div>
        <div class="md">${m.d}${m.req?`<div class="mreq"><b>Needs:</b> ${m.req}</div>`:''}${m.trade?`<div class="mtr">${m.trade}</div>`:''}</div></button>`).join('');
   $('modelPick').querySelectorAll('.mopt').forEach(b=>b.onclick=()=>{
-    modelSel=b.dataset.v; renderModels(); renderTargets(); refresh();
+    modelSel=b.dataset.v; renderModels(); applyDesign();   // re-spotlight the new #1 for this model
   });
 }
 function styleHood(f){
@@ -689,7 +707,7 @@ function refresh(){
   {const hc=$('hcount'); if(hc)hc.textContent=n;}
   $('legendTitle').textContent='Your practice fit';
   const bar=$('legendBar'); const ends=document.querySelector('.legend .ends');
-  const foot=document.querySelector('.legend > div:last-child');
+  const foot=$('legendFoot');
   if(bar) bar.style.background='linear-gradient(90deg,'+rampStops().join(',')+')';
   if(ends) ends.innerHTML='<span>weaker</span><span>stronger</span>';
   if(foot) foot.textContent='how well each neighbourhood fits your design';
@@ -751,6 +769,10 @@ function openDetail(p){
       <span class="aft">Team-funding award-fit — how well this area would screen for public IPCT funding (attachment gap · unmet access · OHT winnability). 78 teams funded 2024, 130 in 2025.</span>
     </div>
 
+    <div class="gapnote" title="The fit score above is a percentile RANK (0–100) so the map spreads cleanly. This is the raw number behind that rank — demand minus supply, competition and churn — so you can see how far apart neighbourhoods really are, not just their order.">
+      Net-gap index <b>${gapFmt(gapVal(p))}</b> <span>on a ${gapFmt(GAPRANGE.min)} … ${gapFmt(GAPRANGE.max)} city scale — the raw demand − supply − churn value the 0–100 rank is built from.</span>
+    </div>
+
     <div class="assess">
       <div class="acol ok"><div class="ah">Opportunity</div><ul>${ASS.pros.map(x=>`<li>${x}</li>`).join('')}</ul></div>
       <div class="acol no"><div class="ah">Blockers</div><ul>${ASS.cons.map(x=>`<li>${x}</li>`).join('')}</ul></div>
@@ -792,6 +814,7 @@ function openDetail(p){
           <li>Problem: ~${n(unr)} residents unattached${p.ed_rate!=null?`; avoidable ER ${p.ed_rate}/1k`:''} — both on their scorecard.</li>
           <li>Ask: endorsement to add capacity${needsSlip?' + sponsorship of the team-funding bid':''}.</li>
           <li>Offer: fewer unattached residents, lower ER burden — directly on their mandate.</li>
+          <li class="pgov">Why they care: their targets are <b>attachment</b> (everyone with a family doctor) and <b>cost</b> — unattached patients fall back on the ER, the most expensive door. New funding flows to attachment in under-served areas, not more walk-in volume.</li>
         </ul>
       </div>
     </div>
@@ -890,6 +913,15 @@ function calcEst(){
 }
 
 function findLayer(code){let found=null;hoodLayer.eachLayer(l=>{if(l.feature.properties.code===code)found=l;});return found;}
+// the current #1-ranked visible neighbourhood (same sort as the left list)
+function topHoodProps(){
+  const feats=DATA.hoods.features.map(f=>f.properties).filter(visible)
+    .map(p=>({p,fit:optScore(p),size:unrostered(p)}))
+    .sort((a,b)=>b.fit-a.fit || (b.fit/100*b.size)-(a.fit/100*a.size));
+  return feats.length?feats[0].p:null;
+}
+// re-draw list + map and spotlight the new #1 (used when the design controls change)
+function applyDesign(){ selected=topHoodProps()||selected; refresh(); }
 
 function unrostered(p){return Math.round((p.pop||0)*(p.enrol_rate_pct!=null?(100-p.enrol_rate_pct)/100:0));}
 function renderTargets(){
@@ -898,10 +930,11 @@ function renderTargets(){
     .map(x=>({...x,opp:Math.round(x.fit/100*x.size)}))   // opportunity = fit × un-rostered demand
     .sort((a,b)=>b.fit-a.fit || b.opp-a.opp).slice(0,10);   // rank by fit score (tie-break on raw opportunity)
   const t=feats.map(({p,fit,size,opp},i)=>{
-    const bits=[`${fmtK(size)} un-rostered`];
+    const bits=[`gap ${gapFmt(gapVal(p))}`,`${fmtK(size)} un-rostered`];
     if(p.est_orphaned_patients) bits.push(`${fmtK(p.est_orphaned_patients)} on a 65+ doc`);
     if(p.ed_rate!=null) bits.push(`${p.ed_rate}/1k ER`);
-    return `<li data-code="${p.code}">
+    const sel=selected&&p.code===selected.code;
+    return `<li data-code="${p.code}" class="${sel?'tgsel':''}">
       <div class="tgrow1"><span class="tgrank">${i+1}</span><span class="tgname">${p.name}</span><span class="tgfit num">${fit}</span></div>
       <div class="tgsub">${bits.join(' · ')}</div></li>`;}).join('');
   $('targets').innerHTML=`<li class="tghdr"><span>neighbourhood · the numbers behind it</span><span>score</span></li>`+t;
@@ -939,9 +972,15 @@ async function init(){
     {radius:5,color:'#ff7a5c',weight:1.4,fillColor:'#ff7a5c',fillOpacity:.55},'🏥 Hospital: ');
   const womenLayer=facLayer(facilities.women_supply,
     {radius:5,color:'#d07bff',weight:1.4,fillColor:'#d07bff',fillOpacity:.65},"♀ Women's-health clinic: ");
-  hospLayer.addTo(map); womenLayer.addTo(map);
-  L.control.layers(null,{'🏥 Hospitals (competition / referral)':hospLayer,"♀ Women's-health clinics":womenLayer},
-    {collapsed:false,position:'topright'}).addTo(map);
+  const KIND={fht:'Family Health Team',chc:'Community Health Centre',nplc:'NP-led clinic'};
+  const teamLayer=facLayer(facilities.facilities.filter(x=>KIND[x.kind]),
+    {radius:5,color:'#37c2a6',weight:1.4,fillColor:'#37c2a6',fillOpacity:.6},'✚ Funded team clinic: ');
+  hospLayer.addTo(map); womenLayer.addTo(map); teamLayer.addTo(map);
+  L.control.layers(null,{
+    '✚ Funded team clinics (existing capitation/team sites)':teamLayer,
+    '🏥 Hospitals (competition / referral)':hospLayer,
+    "♀ Women's-health clinics":womenLayer
+  },{collapsed:false,position:'topright'}).addTo(map);
   const rw=(document.getElementById('rail')||{}).offsetWidth||360;
   map.fitBounds(hoodLayer.getBounds(),{paddingTopLeft:[rw+20,24],paddingBottomRight:[24,24]});
   renderDesigner();
