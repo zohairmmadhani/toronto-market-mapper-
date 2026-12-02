@@ -126,6 +126,10 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
 .modelbox .mr{font-size:12px;color:var(--ink)}
 .modelbox .ms{font-size:11px;color:var(--muted);margin-top:5px}
 .specflag{font-size:11px;background:#db2777;color:#fff;border-radius:6px;padding:1px 7px;vertical-align:middle;font-family:Inter}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.fact{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.fact .fv{font-size:17px;font-weight:700;font-family:"Space Grotesk",sans-serif;text-transform:capitalize}
+.fact .fk{font-size:10.5px;color:var(--muted);line-height:1.2}
 
 .btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .btn{background:var(--accent);color:#fff;border:none;border-radius:9px;padding:8px 12px;font-size:13px;font-weight:600}
@@ -188,6 +192,8 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
           <option value="need_score">Access need / demand</option>
           <option value="retirement_score">Retiring-practice supply (measured)</option>
           <option value="attachment_gap_score">Un-rostered patients / attachment gap (measured)</option>
+          <option value="unmet_need_score">Unmet need — avoidable ER use (measured)</option>
+          <option value="growth_score">Rising demand (movers + ER trend + newcomers)</option>
           <option value="stepin_score">Ease of stepping in (team / FHO+)</option>
           <option value="continuity_score">Walk-in defensibility</option>
           <option value="oht_winnability_score">OHT permission-slip winnability</option>
@@ -213,6 +219,7 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
         <label><input type="checkbox" id="lChc" checked> Community Health Centres</label>
         <label><input type="checkbox" id="lNplc" checked> NP-Led Clinics</label>
         <label><input type="checkbox" id="lHosp"> Hospitals</label>
+        <label><input type="checkbox" id="lLtc"> Long-term-care homes</label>
         <label><input type="checkbox" id="lSub"> Sub-region boundaries</label>
         <div style="height:1px;background:var(--line);margin:6px 0"></div>
         <label><input type="checkbox" id="lWomen"> ◆ Women's-health clinics</label>
@@ -311,6 +318,7 @@ function refresh(){
   $('countpill').textContent=`${n} neighbourhoods shown`;
   const names={opportunity_score:'Overall opportunity',need_score:'Access need / demand',
     retirement_score:'Retiring-practice supply',attachment_gap_score:'Un-rostered / attachment gap',
+    unmet_need_score:'Unmet need — avoidable ER',growth_score:'Rising demand',
     stepin_score:'Ease of stepping in',
     continuity_score:'Walk-in defensibility',oht_winnability_score:'OHT winnability',
     women_health_score:"Women's-health demand gap",sports_med_score:'Sports-medicine demand gap'};
@@ -352,13 +360,23 @@ function openDetail(p){
     ${scoreBar('Sports-medicine demand gap',p.sports_med_score, p.sports_sites_near+' athletic sites ≤2km · '+p.sports_supply_near+' physio ≤2.5km')}
     <div class="note">High = lots of specialty demand with little nearby specialty supply. Sports demand = proximity to injury-origin sites (pitches, courts, rinks, pools, gyms); women's demand is demographic (reproductive-age + young-family texture).</div>
 
+    <h3 style="margin:14px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted)">Context &amp; economics</h3>
+    <div class="facts">
+      <div class="fact"><div class="fv num">$${p.avg_capitation}</div><div class="fk">avg $/patient/yr (age-adjusted)</div></div>
+      <div class="fact"><div class="fv">${p.panel_profile}</div><div class="fk">panel profile (${p.youth_share}% aged 20–39)</div></div>
+      <div class="fact"><div class="fv num">${p.ed_rate!=null?p.ed_rate:'–'}${p.ed_trend!=null?` <span style="font-size:11px;color:${p.ed_trend>0?'var(--crit)':'var(--ok)'}">${p.ed_trend>0?'▲':'▼'}${Math.abs(p.ed_trend)}</span>`:''}</div><div class="fk">ER visits / 1,000 (unmet need, trend)</div></div>
+      <div class="fact"><div class="fv num">${p.ltc_near}</div><div class="fk">long-term-care homes ≤2km</div></div>
+      <div class="fact"><div class="fv num">${p.pct_pre1980!=null?p.pct_pre1980+'%':'–'}</div><div class="fk">housing built pre-1980 (area maturity)</div></div>
+      <div class="fact"><div class="fv num">${p.mover_rate_5yr!=null?p.mover_rate_5yr+'%':'–'}</div><div class="fk">moved in last 5 yrs (churn)</div></div>
+    </div>
+
     <h3 style="margin:14px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted)">The pitch (auto-written from the numbers)</h3>
     <ul class="pitch">${pitch}</ul>
 
     <h3 style="margin:8px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted)">Takeover economics estimator</h3>
     <div class="est" id="est">
       <div class="row"><label>Inherited roster (patients)</label><input type="number" id="e_roster" value="${es.roster}"></div>
-      <div class="row"><label>Capitation $/patient/yr</label><input type="number" id="e_cap" value="${DATA.summary.econ_assumptions.capitation_base_per_patient}"></div>
+      <div class="row"><label>Capitation $/patient/yr (age-adjusted for this area)</label><input type="number" id="e_cap" value="${p.avg_capitation}"></div>
       <div class="row"><label>Providers sharing overhead</label><input type="number" id="e_prov" value="1" min="1"></div>
       <div class="row"><label>Lease $/sq ft (${p.lease_tier})</label><input type="number" id="e_lease" value="${p.lease_sqft}"></div>
       <div class="row"><label>Clinic size (sq ft)</label><input type="number" id="e_sqft" value="${DATA.summary.econ_assumptions.clinic_sqft}"></div>
@@ -436,6 +454,9 @@ function renderSources(){
     <li>OHT winnability follows the published <b>IPCT call</b> criteria (attachment of unattached patients is the dominant, OHT-gated factor) with hospital-anchored politics as friction — but each OHT runs its own ranking, so confirm with the local decision framework.</li>
     <li>Walk-in / outside-use risk uses <b>${DATA.summary.totals.osm_walkins} OpenStreetMap clinic points</b> — real but community-maintained, so verify locally.</li>
     <li>Economics are editable, documented assumptions (OMA/MOH capitation, Toronto lease listings), not a live feed.</li>
+    <li><b>Unmet need</b> = measured ER visits per capita by neighbourhood (OCHPP/ICES), trended across 2021-23 → 2023-25. High ER use is a proxy for weak primary-care access, not a perfect one (it also reflects acuity and demographics).</li>
+    <li><b>$/patient</b> is age-adjusted: each neighbourhood's real age mix × an approximate OMA/MOH age-sex capitation grid (editable). The shape — seniors worth multiples of young adults — is real; exact per-band dollars are approximate.</li>
+    <li><b>Attachment trend:</b> OCHPP publishes enrolment for 2024 only, so there's no multi-year attachment trend — "rising demand" instead uses census 5-year movers + the ER-visit trend + newcomers.</li>
     <li><b>◆ Specialty layers:</b> ${DATA.summary.specialty.women_note}</li>
     <li><b>◆ Sports:</b> ${DATA.summary.specialty.sports_note}</li></ul>`;
   $('sources').innerHTML=html;
@@ -476,7 +497,8 @@ function addSpecialtyLayers(){
   const specs={
     lWomen:{arr:DATA.facilities.women_supply,c:'#db2777',label:"Women's-health clinic"},
     lSports:{arr:DATA.facilities.sports_supply,c:'#ea580c',label:'Physio / sports-med'},
-    lFit:{arr:DATA.facilities.fitness,c:'#d97706',label:'Gym / sports centre'}
+    lFit:{arr:DATA.facilities.fitness,c:'#d97706',label:'Gym / sports centre'},
+    lLtc:{arr:DATA.facilities.ltc,c:'#92400e',label:'Long-term-care home'}
   };
   for(const id in specs){
     const {arr,c,label}=specs[id];

@@ -79,8 +79,22 @@ def load_neighbourhoods():
 # 2. census demand variables  (transposed sheet: variables=rows, hoods=cols)
 # ---------------------------------------------------------------------------
 CENSUS_ROWS = {"pop": 3, "sr65": 19, "lim_pct": 178, "imm_recent": 333,
-               "a0_4": 5, "a15_19": 9, "a20_24": 10, "a25_29": 11, "a30_34": 12,
-               "a35_39": 13, "a40_44": 14, "a45_49": 15}
+               # full 5-year age bands (for the age-aware capitation grid)
+               "a0_4": 5, "a5_9": 6, "a10_14": 7, "a15_19": 9, "a20_24": 10,
+               "a25_29": 11, "a30_34": 12, "a35_39": 13, "a40_44": 14, "a45_49": 15,
+               "a50_54": 16, "a55_59": 17, "a60_64": 18, "a65_69": 20, "a70_74": 21,
+               "a75_79": 22, "a80_84": 23, "a85": 24,
+               # dwelling construction period (area maturity -> practice tenure proxy)
+               "constr_total": 325, "constr_pre1961": 326, "constr_1961_80": 327,
+               # mobility (5-year movers -> population churn / turnover)
+               "mov5_total": 1941, "mov5_movers": 1943}
+
+# census age-band key -> capitation grid key
+AGE_TO_CAP = {"a0_4": "0-4", "a5_9": "5-9", "a10_14": "10-14", "a15_19": "15-19",
+              "a20_24": "20-24", "a25_29": "25-29", "a30_34": "30-34", "a35_39": "35-39",
+              "a40_44": "40-44", "a45_49": "45-49", "a50_54": "50-54", "a55_59": "55-59",
+              "a60_64": "60-64", "a65_69": "65-69", "a70_74": "70-74", "a75_79": "75-79",
+              "a80_84": "80-84", "a85": "85+"}
 
 def load_ochpp():
     """MEASURED per-neighbourhood enrolment + % attached to a 65+ family physician
@@ -100,6 +114,41 @@ def load_ochpp():
             continue
         out[norm_name(r[1])] = dict(enrolled=enrolled, enr65=enr65 or 0, pct65=pct65 or 0)
     return out
+
+
+def load_ed_visits(fname, _sheet=None):
+    """ED visits + population by neighbourhood -> visits per 1,000 (unmet-care proxy)."""
+    import openpyxl
+    try:
+        wb = openpyxl.load_workbook(cpath(fname), read_only=True, data_only=True)
+    except FileNotFoundError:
+        return {}
+    sheet = next((s for s in wb.sheetnames if s.startswith("EDV_All")), wb.sheetnames[-1])
+    ws = wb[sheet]
+    out = {}
+    for r in ws.iter_rows(min_row=7, values_only=True):
+        if r[0] is None or r[1] is None:
+            continue
+        ed_total, pop_total = fnum(r[4]), fnum(r[7])
+        if not pop_total:
+            continue
+        out[norm_name(r[1])] = dict(ed=ed_total or 0, pop=pop_total,
+                                    rate=round((ed_total or 0) / pop_total * 1000, 1))
+    return out
+
+
+def load_ltc():
+    try:
+        gj = json.load(open(cpath("oh_ltc.geojson")))
+    except FileNotFoundError:
+        return []
+    pts = []
+    for f in gj.get("features", []):
+        pt = geo.feature_point(f)
+        if pt:
+            pts.append(dict(lon=pt[0], lat=pt[1],
+                            name=(f["properties"].get("ENGLISH_NA") or "").strip()))
+    return pts
 
 
 def load_census():
@@ -299,6 +348,9 @@ def main():
     hoods = load_neighbourhoods()
     census = load_census()
     ochpp = load_ochpp()
+    ed_now = load_ed_visits("ochpp_ed_2325.xlsx")
+    ed_prev = load_ed_visits("ochpp_ed_2123.xlsx")
+    ltc = load_ltc()
     facilities = load_facilities()
     offices, walkins = load_osm()
     women_sup, sports_sup, fitness = load_specialty_osm()
@@ -333,6 +385,38 @@ def main():
         imm = c.get("imm_recent") or 0
         senior_pct = (sr65 / pop * 100) if pop else 0
         newcomer_pct = (imm / pop * 100) if pop else 0
+
+        # ---- age-aware capitation (neighbourhood avg $/patient from its age mix) ----
+        cap_num = cap_den = 0.0
+        for akey, ckey in AGE_TO_CAP.items():
+            n = c.get(akey) or 0
+            cap_num += n * C.ECON["capitation_by_age"][ckey]
+            cap_den += n
+        avg_capitation = round(cap_num / cap_den) if cap_den else C.ECON["capitation_base_per_patient"]
+        youth_share = ((c.get("a20_24") or 0) + (c.get("a25_29") or 0) + (c.get("a30_34") or 0)
+                       + (c.get("a35_39") or 0)) / pop * 100 if pop else 0
+        if senior_pct >= 18:
+            panel_profile = "senior-heavy"
+        elif youth_share >= 34:
+            panel_profile = "young"
+        else:
+            panel_profile = "balanced"
+
+        # ---- area maturity (dwelling construction period) ----
+        ct = c.get("constr_total") or 0
+        pct_pre1980 = round(((c.get("constr_pre1961") or 0) + (c.get("constr_1961_80") or 0))
+                            / ct * 100, 1) if ct else None
+        # ---- population churn (5-year movers) ----
+        mt = c.get("mov5_total") or 0
+        mover_rate = round((c.get("mov5_movers") or 0) / mt * 100, 1) if mt else None
+        # ---- ED visits (unmet primary-care proxy) + trend ----
+        edn = ed_now.get(norm_name(h["name"]))
+        edp = ed_prev.get(norm_name(h["name"]))
+        ed_rate = edn["rate"] if edn else None
+        ed_rate_prev = edp["rate"] if edp else None
+        ed_trend = round(ed_rate - ed_rate_prev, 1) if (ed_rate and ed_rate_prev) else None
+        # ---- LTC homes nearby (concentrated elderly demand) ----
+        ltc_near = count_within(h, ltc, 2.0)
 
         # specialty demand age bands (totals; see SPECIALTY note on sex proxy)
         repro = sum((c.get(k) or 0) for k in ("a15_19", "a20_24", "a25_29", "a30_34",
@@ -394,6 +478,10 @@ def main():
             pct_on_65plus_doc=round(pct65, 1) if pct65 is not None else None,
             enrol_rate_pct=round(enrol_rate, 1) if enrol_rate is not None else None,
             retirement_measured=measured,
+            avg_capitation=avg_capitation, panel_profile=panel_profile,
+            youth_share=round(youth_share, 1),
+            pct_pre1980=pct_pre1980, mover_rate_5yr=mover_rate,
+            ed_rate=ed_rate, ed_trend=ed_trend, ltc_near=ltc_near,
             est_retiring_practices=round(est_retiring, 1),
             est_orphaned_patients=int(round(est_orphaned)),
         ))
@@ -538,9 +626,17 @@ def main():
 
     # ---- measured attachment gap (where people are NOT formally enrolled) --------
     er_rank = percentile_ranks([(r["enrol_rate_pct"] or 0) for r in recs])
+    # ---- unmet primary-care need (ED visits per capita) and rising demand --------
+    ed_rank = percentile_ranks([(r["ed_rate"] or 0) for r in recs])
+    mov_rank = percentile_ranks([(r["mover_rate_5yr"] or 0) for r in recs])
+    edt_rank = percentile_ranks([(r["ed_trend"] or 0) for r in recs])
     for i, r in enumerate(recs):
         # high score = low formal-enrolment rate = more un-rostered patients to attach
         r["attachment_gap_score"] = round(100 * (1 - er_rank[i]))
+        # high ED per-capita = unmet primary-care access
+        r["unmet_need_score"] = round(100 * ed_rank[i])
+        # rising demand = population churn + rising ED use + newcomers
+        r["growth_score"] = round(100 * (0.4 * mov_rank[i] + 0.35 * edt_rank[i] + 0.25 * imm_rank[i]))
 
     # ---- recommended clinic model (geographic segmentation) ----------------
     for r in recs:
@@ -557,7 +653,7 @@ def main():
         r["econ_sample"] = econ_sample(r)
 
     write_outputs(recs, hoods, subs, sub_stats, facilities, offices, walkins, osm_ok,
-                  women_sup, sports_sup, fitness)
+                  women_sup, sports_sup, fitness, ltc)
     recs.sort(key=lambda r: -r["opportunity_score"])
     print(f"Built {len(recs)} neighbourhoods. OSM usable: {osm_ok} "
           f"(offices={len(offices)}, walkins={len(walkins)}).")
@@ -613,12 +709,13 @@ def recommend_model(r):
 def econ_sample(r):
     E = C.ECON
     roster = C.RETIREMENT["avg_solo_roster"]
-    gross = roster * E["capitation_base_per_patient"]
+    cap = r.get("avg_capitation") or E["capitation_base_per_patient"]  # age-adjusted
+    gross = roster * cap
     lease = r["lease_sqft"] * E["clinic_sqft"]
     moa = E["moa_salary"]
     owner_net = gross - lease - moa
     associate_net = round(gross * E["associate_split"])
-    return dict(roster=roster, gross=int(gross), lease=int(lease), moa=int(moa),
+    return dict(roster=roster, cap=cap, gross=int(gross), lease=int(lease), moa=int(moa),
                 owner_net=int(owner_net), associate_net=associate_net,
                 delta=int(owner_net - associate_net))
 
@@ -680,8 +777,9 @@ def write_pitch(r, sub):
 
 
 def write_outputs(recs, hoods, subs, sub_stats, facilities, offices, walkins, osm_ok,
-                  women_sup=None, sports_sup=None, fitness=None):
+                  women_sup=None, sports_sup=None, fitness=None, ltc=None):
     women_sup = women_sup or []; sports_sup = sports_sup or []; fitness = fitness or []
+    ltc = ltc or []
     os.makedirs(opath(""), exist_ok=True)
 
     # neighbourhoods as GeoJSON with all computed props
@@ -713,6 +811,7 @@ def write_outputs(recs, hoods, subs, sub_stats, facilities, offices, walkins, os
         women_supply=women_sup,
         sports_supply=sports_sup,
         fitness=fitness,
+        ltc=ltc,
     ), open(opath("facilities.json"), "w"))
 
     # summary / methodology / vintage

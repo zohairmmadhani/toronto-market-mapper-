@@ -44,9 +44,11 @@ def inspire():
 
 
 def ochpp():
-    print("OCHPP (measured enrolment + % attached to 65+ physician)…")
-    get("https://www.ontariohealthprofiles.ca/loaddataON/PC/"
-        "PeopleEnrol_PEMphys65pl_2024_TOR_v1.2.xlsx", "ochpp_enrol65.xlsx")
+    print("OCHPP (measured enrolment, 65+ attachment, ER visits)…")
+    base = "https://www.ontariohealthprofiles.ca/loaddataON"
+    get(f"{base}/PC/PeopleEnrol_PEMphys65pl_2024_TOR_v1.2.xlsx", "ochpp_enrol65.xlsx")
+    get(f"{base}/EDC/EDV_All_HU_LU_202325_TOR_v1.0.xlsx", "ochpp_ed_2325.xlsx")
+    get(f"{base}/EDC/EDV_All_HU_LU_202123_TOR_v1.0.xlsx", "ochpp_ed_2123.xlsx")
 
 
 def ontario_health_layers():
@@ -54,7 +56,8 @@ def ontario_health_layers():
     base = ("https://services1.arcgis.com/OBvHfLiZxz5bHYrq/arcgis/rest/services/"
             "Ontario_Government_and_Census_Geographies_for_Health_Planning/FeatureServer")
     env = f"{BBOX[1]},{BBOX[0]},{BBOX[3]},{BBOX[2]}"
-    layers = {5: "oh_fht", 2: "oh_chc", 12: "oh_nplc", 7: "oh_hospital", 8: "oh_lhin_subregions"}
+    layers = {5: "oh_fht", 2: "oh_chc", 12: "oh_nplc", 7: "oh_hospital",
+              9: "oh_ltc", 8: "oh_lhin_subregions"}
     for lid, name in layers.items():
         url = (f"{base}/{lid}/query?where=1%3D1&geometry={env}&geometryType=esriGeometryEnvelope"
                f"&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=*&outSR=4326&f=geojson")

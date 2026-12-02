@@ -70,6 +70,20 @@ SOURCES = {
         vintage="2024-03-31",
         url="https://www.ontariohealthprofiles.ca/",
     ),
+    "ed_visits": dict(
+        file="ochpp_ed_2325.xlsx",
+        label="Emergency-department visits per capita by neighbourhood (unmet primary-care proxy), 2023-25 & 2021-23",
+        org="Ontario Community Health Profiles Partnership (ICES)",
+        vintage="2023-2025",
+        url="https://www.ontariohealthprofiles.ca/",
+    ),
+    "ltc": dict(
+        file="oh_ltc.geojson",
+        label="Long-term care home locations (concentrated elderly primary-care demand)",
+        org="Ontario Health",
+        vintage="2024",
+        url="https://www.arcgis.com/home/item.html?id=96f051bb86754ff3aa8d121bbe6b2685",
+    ),
 }
 
 # ----------------------------------------------------------------------------
@@ -156,6 +170,16 @@ ECON = dict(
     lease_suburb_sqft=42,
     lease_basis="All-in gross (net rent + TMI) for Class B medical, Toronto 2024-25 asking listings "
                 "(net ~$20-45 + TMI ~$15-22/sqft). Core vs inner-suburb.",
+    # Age-sex adjusted capitation grid (approx. annual $/patient, OMA/MOH shape).
+    # Exact per-band values are approximate and editable; the RELATIVE shape — older
+    # bands worth multiples of younger ones — is the real, published structure.
+    # Calibrated so a typical panel averages ~$164 (the published FHO/FHO+ base).
+    capitation_by_age={
+        "0-4": 190, "5-9": 70, "10-14": 65, "15-19": 80, "20-24": 95,
+        "25-29": 110, "30-34": 120, "35-39": 125, "40-44": 135, "45-49": 150,
+        "50-54": 165, "55-59": 195, "60-64": 225, "65-69": 300, "70-74": 360,
+        "75-79": 430, "80-84": 510, "85+": 590,
+    },
     clinic_sqft=2000,                  # typical 2-3 provider clinic footprint
     moa_salary=52000,                  # medical office assistant fully-loaded (Toronto)
     moa_per_providers=2,               # ~1 MOA per 2 providers
