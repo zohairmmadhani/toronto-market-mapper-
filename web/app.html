@@ -257,8 +257,9 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
       <div class="mapctl countpill" id="countpill">–</div>
       <div class="mapctl legend">
         <div style="font-size:12px;font-weight:600" id="legendTitle">Overall opportunity</div>
-        <div class="bar"></div>
-        <div class="ends"><span>lower</span><span>higher</span></div>
+        <div class="bar" id="legendBar"></div>
+        <div class="ends"><span>0</span><span>50</span><span>100</span></div>
+        <div style="font-size:10px;color:var(--muted);margin-top:3px">percentile across 158 neighbourhoods</div>
       </div>
       <div class="mapctl facLegend" id="facLegend"></div>
       <div id="spin"><div class="sp"></div></div>
@@ -287,12 +288,22 @@ async function loadJSON(p){
   const r=await fetch('data/'+p); return r.json();
 }
 
-function rampColor(v){ // 0..100 -> pale to accent teal
+// Sequential ramps (one hue family, light->dark for magnitude), with their own
+// steps for dark mode validated against the dark surface — not an auto-flip.
+const RAMP={
+  light:['#eef4f3','#c9e7df','#95d2c4','#53b3a2','#2b897f','#155e5e','#0a3f45'],
+  dark :['#10231f','#163f38','#1e6256','#2b8a79','#3fb49c','#63d8bd','#9bf2dd']
+};
+function isDark(){const a=document.documentElement.getAttribute('data-theme');
+  return a==='dark'||(!a&&matchMedia('(prefers-color-scheme:dark)').matches);}
+function rampStops(){return isDark()?RAMP.dark:RAMP.light;}
+function rampColor(v){
   v=Math.max(0,Math.min(100,v))/100;
-  const a=[238,242,244], b=getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
-  const bc=hexRGB(b);
-  const mix=a.map((x,i)=>Math.round(x+(bc[i]-x)*(0.15+0.85*v)));
-  return `rgb(${mix[0]},${mix[1]},${mix[2]})`;
+  // slight gamma so mid-values separate more
+  v=Math.pow(v,0.85);
+  const s=rampStops(), x=v*(s.length-1), i=Math.min(Math.floor(x),s.length-2), t=x-i;
+  const a=hexRGB(s[i]), b=hexRGB(s[i+1]);
+  return `rgb(${Math.round(a[0]+(b[0]-a[0])*t)},${Math.round(a[1]+(b[1]-a[1])*t)},${Math.round(a[2]+(b[2]-a[2])*t)})`;
 }
 function hexRGB(h){h=h.replace('#','');if(h.length===3)h=h.split('').map(c=>c+c).join('');
   return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)];}
@@ -351,6 +362,7 @@ function refresh(){
   let title=names[$('metric').value];
   if($('metric').value==='opportunity_score' && $('optimize').value!=='balanced') title='Tailored: '+optLbl[$('optimize').value];
   $('legendTitle').textContent=title;
+  const bar=$('legendBar'); if(bar) bar.style.background='linear-gradient(90deg,'+rampStops().join(',')+')';
   if(DATA.hoods) renderTargets();
 }
 
@@ -601,7 +613,7 @@ $('themeBtn').onclick=()=>{
   const cur=r.getAttribute('data-theme');
   const dark=cur? cur==='dark' : matchMedia('(prefers-color-scheme:dark)').matches;
   r.setAttribute('data-theme',dark?'light':'dark');
-  if(hoodLayer) hoodLayer.setStyle(styleHood);
+  if(hoodLayer) refresh();
 };
 $('detailX').onclick=()=>$('detail').classList.remove('open');
 $('exportBtn').onclick=exportCSV;
