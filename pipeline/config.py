@@ -198,8 +198,9 @@ SPECIALTY = dict(
                "(maternity proxy) + newcomers (under-screened) + senior women (screening); "
                "supply = OSM gynaecology / obstetrics / midwifery / fertility points. "
                "Census has no sex split, so female counts are proxied by age-band totals.",
-    sports_note="Demand = active-age population (15-44) + density of gyms / sports centres "
-                "(OSM); supply = OSM physiotherapy / sports-medicine points.",
+    sports_note="Demand = active-age population (15-44) + proximity to injury-origin athletic "
+                "sites — pitches, tracks, courts, pools, rinks, gyms, sports centres (OSM); "
+                "supply = OSM physiotherapy / sports-medicine points.",
 )
 
 # ----------------------------------------------------------------------------

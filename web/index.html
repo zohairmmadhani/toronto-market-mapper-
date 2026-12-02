@@ -119,6 +119,13 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
 .pos{color:var(--ok)}.neg{color:var(--crit)}
 .note{font-size:11px;color:var(--muted);margin-top:6px}
 .flagwarn{color:var(--warn);font-weight:600}
+.modelbox{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 12%,var(--panel)),var(--panel2));
+  border:1px solid var(--accent);border-radius:12px;padding:10px 12px;margin:10px 0}
+.modelbox .ml{font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:var(--accent-ink);font-weight:600}
+.modelbox .mv{font-size:17px;font-weight:700;margin:1px 0 4px;font-family:"Space Grotesk",sans-serif}
+.modelbox .mr{font-size:12px;color:var(--ink)}
+.modelbox .ms{font-size:11px;color:var(--muted);margin-top:5px}
+.specflag{font-size:11px;background:#db2777;color:#fff;border-radius:6px;padding:1px 7px;vertical-align:middle;font-family:Inter}
 
 .btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .btn{background:var(--accent);color:#fff;border:none;border-radius:9px;padding:8px 12px;font-size:13px;font-weight:600}
@@ -196,6 +203,8 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
         <label><input type="checkbox" id="fWin"> Only winnable OHTs (winnability ≥ 60)</label>
         <label style="margin-top:6px">Sub-region (the “permission slip” zone)</label>
         <select id="subFilter"><option value="">All sub-regions</option></select>
+        <label style="margin-top:6px">Recommended clinic model</label>
+        <select id="modelFilter"><option value="">All models</option></select>
       </div>
 
       <div class="card controls">
@@ -279,6 +288,7 @@ function visible(p){
   if($('fCluster').checked && !p.cluster_feasible) return false;
   if($('fWin').checked && p.oht_winnability_score<60) return false;
   if($('subFilter').value && p.subregion!==$('subFilter').value) return false;
+  if($('modelFilter').value && p.recommended_model!==$('modelFilter').value) return false;
   return true;
 }
 
@@ -321,6 +331,12 @@ function openDetail(p){
     <h2>${p.name}</h2>
     <div class="sub"><span class="badge ${p.tier}">Tier ${p.tier}</span>
       &nbsp;${p.subregion} sub-region · OHT winnability ${win}${p.oht_hospital_dominated?' · <span class="flagwarn">hospital-dominated</span>':''}</div>
+    <div class="modelbox">
+      <div class="ml">Recommended model</div>
+      <div class="mv">${p.recommended_model}${p.specialty_flag?` <span class="specflag">◆ ${p.specialty_flag} demand</span>`:''}</div>
+      <div class="mr">${p.model_rationale}</div>
+      <div class="ms">${p.model_size}</div>
+    </div>
 
     ${scoreBar('Overall opportunity',p.opportunity_score)}
     ${scoreBar('Access need / demand',p.need_score)}
@@ -332,9 +348,9 @@ function openDetail(p){
     <div class="note" style="margin-top:2px">Route in: <b>${p.stepin_route}</b></div>
 
     <h3 style="margin:14px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted)">Specialty fit ◆</h3>
-    ${scoreBar("Women's-health demand gap",p.women_health_score, (p.repro_pop?p.repro_pop.toLocaleString()+' aged 15–49 · ':'')+p.women_supply_near+' clinics ≤2.5km')}
-    ${scoreBar('Sports-medicine demand gap',p.sports_med_score, p.fitness_near+' gyms ≤2km · '+p.sports_supply_near+' physio ≤2.5km')}
-    <div class="note">High = lots of specialty demand with little nearby specialty supply.</div>
+    ${scoreBar("Women's-health demand gap",p.women_health_score, (p.repro_pop?p.repro_pop.toLocaleString()+' aged 15–49 · ':'')+p.family_near+' schools/daycares · '+p.women_supply_near+' clinics')}
+    ${scoreBar('Sports-medicine demand gap',p.sports_med_score, p.sports_sites_near+' athletic sites ≤2km · '+p.sports_supply_near+' physio ≤2.5km')}
+    <div class="note">High = lots of specialty demand with little nearby specialty supply. Sports demand = proximity to injury-origin sites (pitches, courts, rinks, pools, gyms); women's demand is demographic (reproductive-age + young-family texture).</div>
 
     <h3 style="margin:14px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted)">The pitch (auto-written from the numbers)</h3>
     <ul class="pitch">${pitch}</ul>
@@ -486,6 +502,9 @@ async function init(){
   // sub-region filter options
   const opts=summary.subregions.map(s=>`<option>${s.name}</option>`).join('');
   $('subFilter').insertAdjacentHTML('beforeend',opts);
+  const mopts=Object.entries(summary.model_counts||{}).sort((a,b)=>b[1]-a[1])
+    .map(([m,n])=>`<option value="${m}">${m} (${n})</option>`).join('');
+  $('modelFilter').insertAdjacentHTML('beforeend',mopts);
 
   map=L.map('map',{zoomControl:true,attributionControl:false,minZoom:10,maxZoom:16}).setView([43.72,-79.38],11);
   L.control.attribution({prefix:'Data: City of Toronto · StatCan · Ontario Health · INSPIRE-PHC · OSM'}).addTo(map);
@@ -509,6 +528,7 @@ async function init(){
 
   $('metric').onchange=refresh;
   $('subFilter').onchange=refresh;
+  $('modelFilter').onchange=refresh;
   $('fCluster').onchange=refresh;
   $('fWin').onchange=refresh;
   document.querySelectorAll('#tierChips .chip').forEach(c=>c.onclick=()=>{c.classList.toggle('on');refresh();});

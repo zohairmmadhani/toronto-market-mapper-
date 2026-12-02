@@ -63,26 +63,43 @@ def ontario_health_layers():
 
 
 def openstreetmap():
-    print("OpenStreetMap (Overpass, tiled)…")
-    mirrors = ["https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-               "https://overpass.kumi.systems/api/interpreter",
-               "https://overpass-api.de/api/interpreter"]
-    s, w, n, e = BBOX
-    nx = ny = 3
-    dx, dy = (e - w) / nx, (n - s) / ny
+    print("OpenStreetMap health POIs (Overpass, tiled)…")
     tmpl = ('[out:json][timeout:55];('
             'nwr["amenity"="clinic"](%s);nwr["amenity"="doctors"](%s);'
             'nwr["healthcare"~"^(doctor|clinic)$"](%s););out center tags;')
+    _overpass_tiled(tmpl, 3, "osm_health.json")
+
+
+def openstreetmap_specialty():
+    print("OpenStreetMap specialty supply + demand facilities…")
+    spec = ('[out:json][timeout:55];('
+            'nwr["healthcare"="physiotherapist"](%s);nwr["healthcare"="midwife"](%s);'
+            'nwr["healthcare:speciality"~"gyn|obstet|reproduct|physio|sports|fertil",i](%s);'
+            'nwr["leisure"="fitness_centre"](%s);nwr["leisure"="sports_centre"](%s);'
+            ');out center tags;')
+    _overpass_tiled(spec, 5, "osm_spec.json")
+    dem = ('[out:json][timeout:55];('
+           'nwr["leisure"~"^(pitch|track|sports_centre|swimming_pool|ice_rink|stadium|sports_hall)$"](%s);'
+           'nwr["amenity"~"^(school|kindergarten|childcare)$"](%s);'
+           'nwr["leisure"="playground"](%s););out center tags;')
+    _overpass_tiled(dem, 3, "osm_demand.json")
+
+
+def _overpass_tiled(tmpl, nsub, dest, nx=3, ny=3):
+    mirrors = ["https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+               "https://overpass.kumi.systems/api/interpreter"]
+    s, w, n, e = BBOX
+    dx, dy = (e - w) / nx, (n - s) / ny
     allg = {}
     for iy in range(ny):
         for ix in range(nx):
             bb = f"{s+iy*dy:.4f},{w+ix*dx:.4f},{s+(iy+1)*dy:.4f},{w+(ix+1)*dx:.4f}"
-            q = tmpl % (bb, bb, bb)
+            q = tmpl % ((bb,) * nsub)
             for mirror in mirrors:
                 try:
                     url = mirror + "?data=" + urllib.parse.quote(q)
                     req = urllib.request.Request(url, headers=UA)
-                    with urllib.request.urlopen(req, timeout=65) as r:
+                    with urllib.request.urlopen(req, timeout=70) as r:
                         d = json.loads(r.read().decode())
                     for el in d.get("elements", []):
                         allg[(el["type"], el["id"])] = el
@@ -90,9 +107,8 @@ def openstreetmap():
                 except Exception:
                     time.sleep(3)
             time.sleep(2)
-    json.dump({"elements": list(allg.values())},
-              open(os.path.join(CACHE, "osm_health.json"), "w"))
-    print(f"  osm_health.json  ({len(allg)} POIs)")
+    json.dump({"elements": list(allg.values())}, open(os.path.join(CACHE, dest), "w"))
+    print(f"  {dest}  ({len(allg)} POIs)")
 
 
 if __name__ == "__main__":
@@ -101,4 +117,5 @@ if __name__ == "__main__":
     ochpp()
     ontario_health_layers()
     openstreetmap()
+    openstreetmap_specialty()
     print("Done. Now run: python pipeline/build.py")

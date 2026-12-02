@@ -225,6 +225,36 @@ def load_specialty_osm():
     return women, sports, fitness
 
 
+def load_demand_osm():
+    """Athletic 'incident sites' (where sports injuries originate) and family
+    infrastructure (a young-family texture for women's-health demand)."""
+    path = cpath("osm_demand.json")
+    sports, family = [], []
+    if not os.path.exists(path):
+        return sports, family
+    try:
+        d = json.load(open(path))
+    except Exception:
+        return sports, family
+    SPORTS = {"pitch", "track", "sports_centre", "swimming_pool", "ice_rink",
+              "stadium", "sports_hall"}
+    for el in d.get("elements", []):
+        if el["type"] == "node":
+            lat, lon = el.get("lat"), el.get("lon")
+        else:
+            c = el.get("center") or {}
+            lat, lon = c.get("lat"), c.get("lon")
+        if lat is None or lon is None:
+            continue
+        t = el.get("tags", {})
+        rec = dict(lon=lon, lat=lat)
+        if t.get("leisure") in SPORTS:
+            sports.append(rec)
+        elif t.get("amenity") in ("school", "kindergarten", "childcare") or t.get("leisure") == "playground":
+            family.append(rec)
+    return sports, family
+
+
 def load_subregions():
     gj = json.load(open(cpath("oh_lhin_subregions.geojson")))
     subs = []
@@ -272,6 +302,8 @@ def main():
     facilities = load_facilities()
     offices, walkins = load_osm()
     women_sup, sports_sup, fitness = load_specialty_osm()
+    sports_fac, family_fac = load_demand_osm()
+    sports_sites = fitness + sports_fac   # gyms + pitches/tracks/pools/rinks = injury-origin sites
     subs = load_subregions()
 
     team_sites = [f for f in facilities if f["kind"] in ("fht", "chc", "nplc")]
@@ -311,7 +343,8 @@ def main():
         SP = C.SPECIALTY
         women_sup_near = count_within(h, women_sup, SP["supply_radius_km"])
         sports_sup_near = count_within(h, sports_sup, SP["supply_radius_km"])
-        fitness_near = count_within(h, fitness, SP["demand_facility_radius_km"])
+        sports_sites_near = count_within(h, sports_sites, SP["demand_facility_radius_km"])
+        family_near = count_within(h, family_fac, SP["demand_facility_radius_km"])
 
         sub = assign_subregion(h, subs)
 
@@ -356,7 +389,7 @@ def main():
             offices_in_hood=offices_in.get(code, 0),
             repro_pop=int(repro), active_pop=int(active), children_0_4=int(births0_4),
             women_supply_near=women_sup_near, sports_supply_near=sports_sup_near,
-            fitness_near=fitness_near,
+            sports_sites_near=sports_sites_near, family_near=family_near,
             enrolled=int(enrolled) if enrolled else None,
             pct_on_65plus_doc=round(pct65, 1) if pct65 is not None else None,
             enrol_rate_pct=round(enrol_rate, 1) if enrol_rate is not None else None,
@@ -490,16 +523,17 @@ def main():
     repro_rank = percentile_ranks(col("repro_pop"))
     births_rank = percentile_ranks(col("children_0_4"))
     active_rank = percentile_ranks(col("active_pop"))
-    fit_rank = percentile_ranks(col("fitness_near"))
+    sites_rank = percentile_ranks(col("sports_sites_near"))   # proximity to injury-origin sites
+    family_rank = percentile_ranks(col("family_near"))        # young-family texture
     wsup_rank = percentile_ranks(col("women_supply_near"))
     ssup_rank = percentile_ranks(col("sports_supply_near"))
     for i, r in enumerate(recs):
-        # women's health: reproductive-age + maternity + under-screened newcomers/seniors
-        wdemand = (0.42 * repro_rank[i] + 0.24 * births_rank[i] +
-                   0.18 * imm_rank[i] + 0.16 * sr_rank[i])
+        # women's health: reproductive-age + maternity + young-family texture + under-screened
+        wdemand = (0.38 * repro_rank[i] + 0.20 * births_rank[i] + 0.15 * family_rank[i] +
+                   0.15 * imm_rank[i] + 0.12 * sr_rank[i])
         r["women_health_score"] = round(100 * wdemand * (1 - SP["supply_discount"] * wsup_rank[i]))
-        # sports medicine: active-age population + density of gyms/sports venues
-        sdemand = 0.55 * active_rank[i] + 0.45 * fit_rank[i]
+        # sports medicine: active-age population + proximity to athletic facilities (injury sites)
+        sdemand = 0.40 * active_rank[i] + 0.60 * sites_rank[i]
         r["sports_med_score"] = round(100 * sdemand * (1 - SP["supply_discount"] * ssup_rank[i]))
 
     # ---- measured attachment gap (where people are NOT formally enrolled) --------
@@ -507,6 +541,12 @@ def main():
     for i, r in enumerate(recs):
         # high score = low formal-enrolment rate = more un-rostered patients to attach
         r["attachment_gap_score"] = round(100 * (1 - er_rank[i]))
+
+    # ---- recommended clinic model (geographic segmentation) ----------------
+    for r in recs:
+        r["recommended_model"], r["model_rationale"], r["model_size"] = recommend_model(r)
+        r["specialty_flag"] = ("women's health" if r["women_health_score"] >= 70 else
+                               "sports medicine" if r["sports_med_score"] >= 70 else None)
 
     # ---- auto-written pitch (young-MD takeover framing) -------------------
     for r in recs:
@@ -526,6 +566,48 @@ def main():
         print(f"  {r['opportunity_score']:3d}  Tier {r['tier']}  {r['name']} "
               f"({r['subregion']}) — need {r['need_score']}, retire {r['retirement_score']}, "
               f"cluster {r['clustering_score']}, OHT {r['oht_winnability_score']}")
+
+
+def _counts(labels):
+    out = {}
+    for x in labels:
+        out[x] = out.get(x, 0) + 1
+    return out
+
+
+def recommend_model(r):
+    """Pick the clinic model that best fits a neighbourhood's measured signals.
+    Returns (label, rationale, size_note)."""
+    gap = r["attachment_gap_score"]; ret = r["retirement_score"]
+    win = r["oht_winnability_score"]; cont = r["continuity_score"]
+    team = r["team_near"]; cluster = r["cluster_feasible"]; need = r["need_score"]
+    panels = round((r["est_orphaned_patients"] or 0) / 1400, 1)
+    size = (f"Retiring pipeline ≈ {panels} clinician panel(s) (~1,300–1,500 patients each); "
+            f"{r['enrol_rate_pct']:.0f}% currently enrolled." if r.get("enrol_rate_pct") is not None
+            else f"Retiring pipeline ≈ {panels} clinician panel(s).")
+
+    if cont <= 35 and gap >= 65:
+        return ("Walk-in / episodic (FFS)",
+                "Dense walk-ins + many transient un-rostered patients — a capitated roster is hard "
+                "to defend; episodic FFS or a focused-vertical clinic fits better than a panel.", size)
+    if ret >= 60 and (cluster or team >= 1):
+        return ("FHO+ succession",
+                "High MEASURED retirement exposure with an FHO+/team to slot into — take over the "
+                "inherited rosters and step into blended capitation (needs ~6 MDs total, but you "
+                "join an existing group rather than build one).", size)
+    if gap >= 60 and win >= 58:
+        return ("NP-led / IPCT team",
+                "Many un-rostered patients in a winnable OHT — bid for IPCT funding to attach them. "
+                "Can be NP-led or a single MD + salaried staff; no 6-doctor requirement.", size)
+    if ret >= 55:
+        return ("Solo / small takeover",
+                "Retiring capacity but thin team scaffolding nearby — take over a practice and plan "
+                "to recruit partners or bid IPCT for staff.", size)
+    if need >= 55 or gap >= 55:
+        return ("Comprehensive primary-care team",
+                "Solid underlying need — a general team clinic fits; the route (FHO+ vs IPCT) depends "
+                "on OHT appetite and nearby groups.", size)
+    return ("Lower priority", "Signals are modest across the board here.", size)
 
 
 def econ_sample(r):
@@ -648,6 +730,7 @@ def write_outputs(recs, hoods, subs, sub_stats, facilities, offices, walkins, os
             women_supply=len(women_sup), sports_supply=len(sports_sup), fitness=len(fitness),
         ),
         tier_counts={t: sum(1 for r in recs if r["tier"] == t) for t in ("A", "B", "C")},
+        model_counts=_counts([r["recommended_model"] for r in recs]),
         top_targets=[dict(code=r["code"], name=r["name"], subregion=r["subregion"],
                           opportunity=r["opportunity_score"], tier=r["tier"])
                      for r in ranked[:15]],
@@ -665,11 +748,11 @@ def write_outputs(recs, hoods, subs, sub_stats, facilities, offices, walkins, os
     json.dump(summary, open(opath("summary.json"), "w"), default=str)
 
     # CSV lead list
-    cols = ["code", "name", "subregion", "tier", "opportunity_score", "need_score",
-            "retirement_score", "clustering_score", "continuity_score",
-            "oht_winnability_score", "pop", "senior_pct", "lowincome_pct",
-            "newcomer_pct", "est_retiring_practices", "est_orphaned_patients",
-            "fp_within_5km", "walkins_3km", "team_near", "lease_tier"]
+    cols = ["code", "name", "subregion", "tier", "recommended_model", "opportunity_score",
+            "need_score", "retirement_score", "attachment_gap_score", "stepin_score",
+            "continuity_score", "oht_winnability_score", "women_health_score",
+            "sports_med_score", "pop", "senior_pct", "pct_on_65plus_doc", "enrol_rate_pct",
+            "est_orphaned_patients", "fp_within_5km", "walkins_3km", "team_near", "lease_tier"]
     with open(opath("leads.csv"), "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=cols, extrasaction="ignore")
         w.writeheader()
