@@ -148,6 +148,18 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
 .eqline.total .eqlab{font-size:14px}
 .eqv.big{font-size:22px;font-family:"Space Grotesk",sans-serif}
 .eqcompare{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.4}
+.billtab{display:flex;gap:4px;margin-bottom:7px}
+.billtab .bt{flex:1;padding:4px 6px;font-size:10.5px;font-weight:600;border-radius:7px;cursor:pointer;
+  background:var(--panel);border:1px solid var(--line);color:var(--muted);line-height:1.2}
+.billtab .bt:hover{color:var(--ink)}
+.eq .bcapsel{background:var(--accent);border-color:var(--accent);color:#06240f}
+.eq.ffs .bcapsel{background:var(--panel);border-color:var(--line);color:var(--muted)}
+.eq.ffs .bffssel{background:var(--accent);border-color:var(--accent);color:#06240f}
+.eq .bffs{display:none}.eq.ffs .bffs{display:inline}
+.eq.ffs .bcap{display:none}
+.intensity{margin-top:7px;font-size:11px;color:var(--muted);line-height:1.45;
+  padding:7px 9px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.intensity b{color:var(--ink);font-weight:600}
 .pos{color:var(--ok)}.neg{color:var(--crit)}
 .note{font-size:11px;color:var(--muted);margin-top:6px}
 .flagwarn{color:var(--warn);font-weight:600}
@@ -600,6 +612,7 @@ function refresh(){
   if(ends) ends.innerHTML='<span>weaker</span><span>stronger</span>';
   if(foot) foot.textContent='how well each neighbourhood fits your design';
   if(DATA.hoods) renderTargets();
+  if(selected) openDetail(selected);   // keep the open panel's stat order + calculator in sync with the design
 }
 
 function scoreBar(label,v,hint){
@@ -607,8 +620,28 @@ function scoreBar(label,v,hint){
     <div class="track"><div class="fill" style="width:${v}%"></div></div></div>`;
 }
 
+// ---- How often each kind of patient actually visits (rough primary-care planning heuristics) ----
+// v = visits/patient/yr, fee = blended OHIP fee/visit ($). Used so the money model reflects the service you serve.
+const CARE={
+ women:{v:3.2,fee:52,lab:"Women's & reproductive health",tag:'visit-heavy in the reproductive years'},
+ kids:{v:5.0,fee:46,lab:'Children & families',tag:'front-loaded by the well-baby/immunization schedule'},
+ seniors:{v:7.0,fee:62,lab:'Seniors & complex',tag:'high-frequency, high-complexity chronic care'},
+ sports:{v:2.6,fee:55,lab:'Active / sports-medicine',tag:'episodic injury visits'},
+ newcomers:{v:3.4,fee:48,lab:'Newcomers',tag:'front-loaded intake (catch-up screening & immunization)'}
+};
+const BASE_CARE={v:3.0,fee:47,lab:'General family practice',tag:'a broad, mixed panel'};
+function careIntensity(){
+  const a=whoActive();
+  if(!a.length) return {v:BASE_CARE.v,fee:BASE_CARE.fee,labs:[BASE_CARE.lab],tags:[BASE_CARE.tag]};
+  let v=0,fee=0; const labs=[],tags=[];
+  a.forEach(k=>{const c=CARE[k]||BASE_CARE; v+=c.v; fee+=c.fee; labs.push(c.lab); tags.push(c.tag);});
+  return {v:Math.round(v/a.length*10)/10, fee:Math.round(fee/a.length), labs, tags};
+}
+
 function openDetail(p){
   selected=p;
+  const CI=careIntensity();
+  const ffsDefault=/Solo fee-for-service/.test(modelSel||p.recommended_model||'');
   const es=p.econ_sample;
   const pitch=p.pitch.map(t=>`<li>${t}</li>`).join('');
   const fit=optScore(p);
@@ -681,9 +714,14 @@ function openDetail(p){
     </div>
 
     <div class="dsec">The money — a napkin P&amp;L you can edit</div>
-    <div class="eq">
+    <div class="eq ${ffsDefault?'ffs':''}">
       <div class="eqline"><div class="eqlab">Revenue</div>
-        <div class="eqf"><input type="number" id="e_roster" value="${es.roster}"> patients × $<input type="number" id="e_cap" value="${p.avg_capitation}">/yr × <input type="number" id="e_prov" value="1" min="1"> provider(s)</div>
+        <div class="eqf">
+          <div class="billtab"><button type="button" class="bt bcapsel" data-bill="cap">Capitation · per patient</button><button type="button" class="bt bffssel" data-bill="ffs">Fee-for-service · per visit</button></div>
+          <input type="number" id="e_roster" value="${es.roster}"> patients × <input type="number" id="e_prov" value="1" min="1"> provider(s)
+          <span class="bcap">× $<input type="number" id="e_cap" value="${p.avg_capitation}">/yr</span><span class="bffs">× <input type="number" id="e_visits" value="${CI.v}" step="0.1" min="0"> visits/yr × $<input type="number" id="e_fee" value="${CI.fee}">/visit</span>
+          <div class="intensity" id="v_intensity"></div>
+        </div>
         <div class="eqv" id="v_rev"></div></div>
       <div class="eqline"><div class="eqlab">− Rent</div>
         <div class="eqf">$<input type="number" id="e_lease" value="${p.lease_sqft}">/sq ft × <input type="number" id="e_sqft" value="${DATA.summary.econ_assumptions.clinic_sqft}"> sq ft <span class="eqh">(${p.lease_tier})</span></div>
@@ -712,7 +750,10 @@ function openDetail(p){
   const sl=findLayer(p.code);
   if(sl) showLabel(p,sl);
   hoodLayer.setStyle(styleHood);   // re-outline the selected neighbourhood
-  ['e_roster','e_cap','e_prov','e_lease','e_sqft','e_moa','e_oh'].forEach(id=>$(id).oninput=calcEst);
+  ['e_roster','e_cap','e_prov','e_lease','e_sqft','e_moa','e_oh','e_visits','e_fee'].forEach(id=>{const el=$(id); if(el)el.oninput=calcEst;});
+  $('detailBody').querySelectorAll('.billtab .bt').forEach(b=>b.onclick=()=>{
+    const eq=document.querySelector('.eq'); eq.classList.toggle('ffs', b.dataset.bill==='ffs'); calcEst();
+  });
   calcEst();
   $('copyPitch').onclick=()=>navigator.clipboard&&navigator.clipboard.writeText(p.name+'\n\n'+p.pitch.join('\n\n'));
   $('zoomHood').onclick=()=>{const l=findLayer(p.code); if(l){map.fitBounds(l.getBounds(),{maxZoom:14,padding:[40,40]});}};
@@ -720,8 +761,17 @@ function openDetail(p){
 
 function calcEst(){
   const roster=+$('e_roster').value, cap=+$('e_cap').value, prov=Math.max(1,+$('e_prov').value),
-    lease=+$('e_lease').value, sqft=+$('e_sqft').value, moa=+$('e_moa').value, oh=+$('e_oh').value;
-  const rev=roster*cap*prov;
+    lease=+$('e_lease').value, sqft=+$('e_sqft').value, moa=+$('e_moa').value, oh=+$('e_oh').value,
+    visits=+$('e_visits').value, fee=+$('e_fee').value;
+  const eq=document.querySelector('.eq'); const ffs=eq&&eq.classList.contains('ffs');
+  const rev=ffs ? roster*visits*fee*prov : roster*cap*prov;
+  const CI=careIntensity(), f0=x=>'$'+Math.round(Math.abs(x)).toLocaleString();
+  const intel=$('v_intensity');
+  if(intel){
+    intel.innerHTML = ffs
+      ? `<b>${CI.labs.join(' + ')}</b> ≈ <b>${CI.v} visits/patient/yr</b> (${CI.tags.join('; ')}). Here revenue scales directly with how often patients come in.`
+      : `<b>${CI.labs.join(' + ')}</b> ≈ <b>${CI.v} visits/patient/yr</b> (${CI.tags.join('; ')}). Capitation pays the same per enrolled patient regardless of visits — so a visit-heavy focus is more work per dollar (partly offset by premium/bonus codes). Flip to fee-for-service to let visit frequency drive revenue.`;
+  }
   const rent=lease*sqft;
   const moaCount=Math.max(1,Math.round(prov/ (DATA.summary.econ_assumptions.moa_per_providers||2)));
   const staff=moa*moaCount;
