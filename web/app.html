@@ -157,8 +157,8 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
 .billtab .bt{flex:1;padding:4px 6px;font-size:10.5px;font-weight:600;border-radius:7px;cursor:pointer;
   background:var(--panel);border:1px solid var(--line);color:var(--muted);line-height:1.2}
 .billtab .bt:hover{color:var(--ink)}
-.eq.cap .bt[data-bill=cap],.eq.ffs .bt[data-bill=ffs],.eq.mix .bt[data-bill=mix]{background:var(--accent);border-color:var(--accent);color:#04121c}
-.eq .bmix{display:none}.eq.mix .bmix{display:inline}
+.eq.ffs .bt[data-bill=ffs],.eq.ccm .bt[data-bill=ccm],.eq.fho .bt[data-bill=fho]{background:var(--accent);border-color:var(--accent);color:#04121c}
+.billnote{margin:0 0 9px;font-size:11px;color:var(--muted);line-height:1.4;padding:7px 9px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
 .eqctx{margin-bottom:9px;padding:9px 10px;background:var(--panel);border:1px solid var(--line);border-radius:9px}
 .ctxr{font-size:11.5px;color:var(--muted);line-height:2.1}
 .ctxr b{color:var(--ink);font-weight:700}
@@ -239,6 +239,7 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
 .fithead{display:flex;align-items:center;gap:12px;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 14%,var(--panel)),var(--panel2));border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0}
 .fithead .fh-n{font-size:34px;font-weight:800;font-family:"Space Grotesk",sans-serif;line-height:1;color:var(--accent)}
 .fithead .fh-lab{font-size:13px;font-weight:600}
+.fithead .fh-q{color:var(--muted);font-weight:400;cursor:help}
 .fithead .fh-d{font-size:11px;color:var(--muted);line-height:1.25;margin-top:2px}
 .hoodlabel{font:600 12px/1.1 "Space Grotesk",sans-serif;color:#fff;white-space:nowrap;text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 2px rgba(0,0,0,.9);pointer-events:none;transform:translateX(-50%)}
 
@@ -331,7 +332,7 @@ header,.rail,.detail,.card,.mapctl{backdrop-filter:blur(16px) saturate(1.2);-web
 
       <div class="card">
         <h3>Biggest opportunities for your design</h3>
-        <div class="note" style="margin:0 0 6px">Top 10 by fit score (0–100). Click for the full profile.</div>
+        <div class="note" style="margin:0 0 6px">Ranked by fit — a percentile position (0–100), not an absolute score. The raw score is the <b>gap</b> index on each row. Click for the full profile.</div>
         <ul class="targetlist" id="targets"></ul>
       </div>
     </aside>
@@ -344,7 +345,7 @@ header,.rail,.detail,.card,.mapctl{backdrop-filter:blur(16px) saturate(1.2);-web
         <div class="ends"><span>0</span><span>50</span><span>100</span></div>
         <div style="font-size:10px;color:var(--muted);margin-top:3px" id="legendFoot">percentile across 158 neighbourhoods</div>
         <div class="legkeys">
-          <span class="lk"><i class="dot" style="background:#37c2a6"></i>Funded team clinics</span>
+          <span class="lk"><i class="dot" style="background:#37c2a6"></i>Govt-approved capitation sites</span>
           <span class="lk"><i class="dot" style="background:#ff7a5c"></i>Hospitals</span>
           <span class="lk"><i class="dot" style="background:#d07bff"></i>Women's-health clinics</span>
         </div>
@@ -742,6 +743,9 @@ function openDetail(p){
   selected=p;
   const CI=careIntensity();
   const ffsDefault=/Solo fee-for-service/.test(modelSel||p.recommended_model||'');
+  const defBill = /Family Health Organization/.test(modelSel||p.recommended_model||'') ? 'fho'
+                : modelSel==='greenfield-cap' ? 'ccm'
+                : 'ffs';
   const es=p.econ_sample;
   const pitch=p.pitch.map(t=>`<li>${t}</li>`).join('');
   const fit=optScore(p);
@@ -759,7 +763,7 @@ function openDetail(p){
     <div class="fithead">
       <div class="fh-n num">${fit}</div>
       <div class="fh-r">
-        <div class="fh-lab">${verdict(fit)} · fit ${fit}/100</div>
+        <div class="fh-lab" title="This is a percentile RANK, not an absolute score. ${fit}/100 means this neighbourhood ranks above ${fit}% of the 158 — it spreads the map evenly. The actual magnitude it's ranked from is the net-gap index just below.">${verdict(fit)} · ${fit}/100 percentile rank <span class="fh-q">ⓘ</span></div>
         <div class="fh-d">${focusTxt}</div>
       </div>
     </div>
@@ -820,16 +824,17 @@ function openDetail(p){
     </div>
 
     <div class="dsec">The money — one clinic, one owner (editable)</div>
-    <div class="eq ${ffsDefault?'ffs':'cap'}">
+    <div class="eq ${defBill}">
       <div class="billtab">
-        <button type="button" class="bt" data-bill="cap">Capitation</button>
         <button type="button" class="bt" data-bill="ffs">Fee-for-service</button>
-        <button type="button" class="bt" data-bill="mix">Mixed</button>
+        <button type="button" class="bt" data-bill="ccm">CCM · capitation-lite</button>
+        <button type="button" class="bt" data-bill="fho">FHO/FHN · full capitation</button>
       </div>
+      <div class="billnote" id="v_billnote"></div>
       <div class="eqctx">
         <div class="ctxr"><input type="number" id="e_roster" value="${es.roster}"> patients × <input type="number" id="e_visits" value="${CI.v}" step="0.1"> visits/yr = <b id="v_totvis">—</b> visits/yr</div>
         <div class="ctxr">one full-time doctor handles ≈<input type="number" id="e_percap" value="4200">/yr → clinic load <b id="v_load">—</b><span id="v_loadflag"></span></div>
-        <div class="ctxr">rates: capitation $<input type="number" id="e_cap" value="${p.avg_capitation}">/patient/yr · fee-for-service $<input type="number" id="e_fee" value="${CI.fee}">/visit<span class="bmix"> · enrolled <input type="number" id="e_enr" value="70">%</span></div>
+        <div class="ctxr">rates: FFS $<input type="number" id="e_fee" value="${CI.fee}">/visit · CCM top-up $<input type="number" id="e_ccm" value="70">/enrolled/yr · FHO $<input type="number" id="e_cap" value="${p.avg_capitation}">/patient/yr</div>
         <div class="ctxr intensity" id="v_intensity"></div>
       </div>
       <div class="eqline"><div class="eqlab">Revenue</div>
@@ -861,9 +866,9 @@ function openDetail(p){
   const sl=findLayer(p.code);
   if(sl) showLabel(p,sl);
   hoodLayer.setStyle(styleHood);   // re-outline the selected neighbourhood
-  ['e_roster','e_visits','e_percap','e_cap','e_fee','e_enr','e_lease','e_sqft','e_moa','e_equip','e_oh'].forEach(id=>{const el=$(id); if(el)el.oninput=calcEst;});
+  ['e_roster','e_visits','e_percap','e_cap','e_fee','e_ccm','e_lease','e_sqft','e_moa','e_equip','e_oh'].forEach(id=>{const el=$(id); if(el)el.oninput=calcEst;});
   $('detailBody').querySelectorAll('.billtab .bt').forEach(b=>b.onclick=()=>{
-    const eq=document.querySelector('.eq'); eq.classList.remove('cap','ffs','mix'); eq.classList.add(b.dataset.bill); calcEst();
+    const eq=document.querySelector('.eq'); eq.classList.remove('ffs','ccm','fho'); eq.classList.add(b.dataset.bill); calcEst();
   });
   calcEst();
   $('zoomHood').onclick=()=>{const l=findLayer(p.code); if(l){map.fitBounds(l.getBounds(),{maxZoom:14,padding:[40,40]});}};
@@ -872,10 +877,10 @@ function openDetail(p){
 function calcEst(){
   const g=id=>{const el=$(id); return el?+el.value||0:0;};
   const roster=g('e_roster'), visits=g('e_visits'), percap=Math.max(1,g('e_percap')),
-    cap=g('e_cap'), fee=g('e_fee'), enr=Math.min(100,Math.max(0,g('e_enr'))),
+    cap=g('e_cap'), fee=g('e_fee'), ccm=g('e_ccm'),
     lease=g('e_lease'), sqft=g('e_sqft'), moa=g('e_moa'), equip=g('e_equip'), oh=g('e_oh');
   const eq=document.querySelector('.eq');
-  const bill=eq&&eq.classList.contains('ffs')?'ffs':eq&&eq.classList.contains('mix')?'mix':'cap';
+  const bill=eq&&eq.classList.contains('ccm')?'ccm':eq&&eq.classList.contains('fho')?'fho':'ffs';
   const f=x=>'$'+Math.round(Math.abs(x)).toLocaleString();
   // ---- explicit panel & capacity math (one clinic = one full-time doctor) ----
   const totVis=Math.round(roster*visits);
@@ -884,13 +889,19 @@ function calcEst(){
   if($('v_totvis')) $('v_totvis').textContent=totVis.toLocaleString();
   if($('v_load')){$('v_load').textContent=Math.round(load*100)+'%'; $('v_load').className=over?'neg':'pos';}
   if($('v_loadflag')) $('v_loadflag').innerHTML=over?` <span class="caphot">— too big for one doctor; trim the roster</span>`:'';
+  // ---- the three real entry doors ----
+  const NOTES={
+    ffs:'No entry gate — open any time. Pure fee-for-service: you bill OHIP per visit, with no capitation floor.',
+    ccm:'The easy door. Most family docs qualify: you stay fee-for-service and add a modest per-patient top-up for formally enrolling and managing your roster.',
+    fho:'The hard door. Full capitation runs on managed entry — you need a 6-physician group + Ministry-approved “seats”, and seats open only where need is unmet. Check the award-fit score and hospital-dominated flag above for whether seats are winnable here.'
+  };
+  if($('v_billnote')) $('v_billnote').textContent=NOTES[bill];
   // ---- revenue by billing model ----
   let rev, revf;
-  if(bill==='ffs'){ rev=totVis*fee; revf=`${totVis.toLocaleString()} visits × ${f(fee)}/visit (fee-for-service)`; }
-  else if(bill==='mix'){
-    const encount=Math.round(roster*enr/100), ffsvis=Math.round(roster*(1-enr/100)*visits);
-    rev=encount*cap+ffsvis*fee;
-    revf=`${encount.toLocaleString()} enrolled × ${f(cap)} + ${ffsvis.toLocaleString()} walk-in visits × ${f(fee)}`;
+  if(bill==='ffs'){ rev=totVis*fee; revf=`${totVis.toLocaleString()} visits × ${f(fee)}/visit`; }
+  else if(bill==='ccm'){
+    rev=totVis*fee+roster*ccm;
+    revf=`${totVis.toLocaleString()} visits × ${f(fee)} + ${roster.toLocaleString()} enrolled × ${f(ccm)} top-up`;
   } else { rev=roster*cap; revf=`${roster.toLocaleString()} enrolled × ${f(cap)}/yr (capitation)`; }
   // ---- staff scales with visit volume ----
   const visPerMoa=4500, moaCount=Math.max(1, Math.ceil(totVis/visPerMoa));
@@ -899,7 +910,7 @@ function calcEst(){
   const net=rev-rent-staff-equipc-overhead;
   // ---- care-mix note ----
   const CI=careIntensity();
-  if($('v_intensity')) $('v_intensity').innerHTML=`care mix: <b>${CI.labs.join(' + ')}</b> ≈ ${CI.v} visits/patient/yr · $${CI.fee}/visit. ${bill==='cap'?'Capitation pays per patient, so visit frequency changes workload, not revenue.':'Revenue scales with visits here.'}`;
+  if($('v_intensity')) $('v_intensity').innerHTML=`care mix: <b>${CI.labs.join(' + ')}</b> ≈ ${CI.v} visits/patient/yr · $${CI.fee}/visit. ${bill==='fho'?'Full capitation pays per enrolled patient, so visit frequency changes workload, not revenue.':bill==='ccm'?'Visits still drive revenue; the top-up adds a per-patient floor.':'Revenue scales with visits.'}`;
   if($('v_revf')) $('v_revf').textContent=revf;
   $('v_rev').textContent=f(rev);
   $('v_rent').textContent='−'+f(rent);
@@ -974,10 +985,10 @@ async function init(){
     {radius:5,color:'#d07bff',weight:1.4,fillColor:'#d07bff',fillOpacity:.65},"♀ Women's-health clinic: ");
   const KIND={fht:'Family Health Team',chc:'Community Health Centre',nplc:'NP-led clinic'};
   const teamLayer=facLayer(facilities.facilities.filter(x=>KIND[x.kind]),
-    {radius:5,color:'#37c2a6',weight:1.4,fillColor:'#37c2a6',fillOpacity:.6},'✚ Funded team clinic: ');
+    {radius:5,color:'#37c2a6',weight:1.4,fillColor:'#37c2a6',fillOpacity:.6},'✚ Govt-approved capitation/team site: ');
   hospLayer.addTo(map); womenLayer.addTo(map); teamLayer.addTo(map);
   L.control.layers(null,{
-    '✚ Funded team clinics (existing capitation/team sites)':teamLayer,
+    '✚ Govt-approved capitation sites (FHT/CHC/NP-led · managed entry)':teamLayer,
     '🏥 Hospitals (competition / referral)':hospLayer,
     "♀ Women's-health clinics":womenLayer
   },{collapsed:false,position:'topright'}).addTo(map);
