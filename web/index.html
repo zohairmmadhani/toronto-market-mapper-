@@ -246,15 +246,15 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
 .psec .pb{margin:0;padding-left:16px}
 .psec .pb li{font-size:12px;line-height:1.4;margin:2px 0}
 .psec .pb .pgov{list-style:none;margin-left:-16px;margin-top:4px;color:var(--muted);font-size:11px}
-.awardfit{display:flex;align-items:flex-start;gap:10px;margin:8px 0 2px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
-.awardfit .afn{font-family:"Space Grotesk",sans-serif;font-size:20px;font-weight:700;color:var(--accent);line-height:1;padding-top:2px}
-.awardfit .afbody{flex:1}
-.awardfit .aft{font-size:11px;color:var(--muted);line-height:1.35}
-.affacts{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 5px}
-.aff{font-size:10.5px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:2px 7px}
-.aff b{font-family:"Space Grotesk",sans-serif;font-size:12px;margin-right:2px}
-.aff.good b{color:#2ea36a}.aff.bad b{color:#e85a4f}
-.afnote{font-size:10px;color:var(--muted);line-height:1.35}
+.assess1 .awnum{font-family:"Space Grotesk",sans-serif;color:var(--accent);font-size:13px}
+.affacts{display:flex;flex-direction:column;gap:3px;margin:2px 0 6px}
+.affrow{display:flex;align-items:baseline;gap:8px;font-size:11.5px}
+.affn{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:14px;min-width:26px;text-align:right;color:var(--ink)}
+.affn.good{color:#2ea36a}.affn.bad{color:#e85a4f}
+.affl{color:var(--ink);white-space:nowrap}
+.affp{font-size:8.5px;text-transform:uppercase;letter-spacing:.3px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 3px}
+.affd{color:var(--muted);font-size:10.5px;margin-left:auto;text-align:right}
+.afnote{font-size:10px;color:var(--muted);line-height:1.4;margin-top:2px}
 /* net-gap two-sided scale */
 .gaps{margin:10px 0 2px}
 .gaps-ax{position:relative;height:40px;margin:20px 22px 4px}
@@ -508,9 +508,15 @@ function buildRanks(){
 }
 function awardFit(p){return Math.round(((RANKF.award||{})[p.code]??0)*100);}
 function awardFacts(p){
-  const f=(id,label)=>{const v=Math.round(p[id]||0),cls=v>=60?'good':v<=40?'bad':'';
-    return `<span class="aff ${cls}"><b>${v}</b> ${label}</span>`;};
-  return `<div class="affacts">${f('attachment_gap_score','attachment gap')}${f('unmet_need_score','unmet access')}${f('oht_winnability_score','OHT winnability')}</div>`;
+  const row=(v,label,detail)=>{const cls=v>=60?'good':v<=40?'bad':'';
+    return `<div class="affrow"><span class="affn ${cls}">${v}</span><span class="affl">${label} <span class="affp">pctl</span></span><span class="affd">${detail}</span></div>`;};
+  const ag=Math.round(p.attachment_gap_score||0), un=Math.round(p.unmet_need_score||0), wn=Math.round(p.oht_winnability_score||0);
+  const enrol=p.enrol_rate_pct!=null?Math.round(p.enrol_rate_pct):null;
+  return `<div class="affacts">
+    ${row(ag,'attachment gap', enrol!=null?`${enrol}% enrolled → ${100-enrol}% un-rostered`:'enrolment rate')}
+    ${row(un,'unmet access', p.ed_rate!=null?`${p.ed_rate} ER visits / 1k`:'ER visits per capita')}
+    ${row(wn,'OHT winnability', p.oht_hospital_dominated?'hospital-dominated sub-region (friction)':'high sub-region need, few hospitals')}
+  </div>`;
 }
 function gapVal(p){return RAWGAP[p.code]??0;}
 function gapFmt(x){return (x>=0?'+':'')+x.toFixed(2);}
@@ -895,21 +901,15 @@ function openDetail(p){
       </div>
     </div>
 
-    <div class="awardfit" title="Modeled on how Ontario scores Interprofessional Primary Care Team (IPCT) bids: attachment gap 50% · unmet access 30% · OHT winnability 20%. The province funded 78 teams in 2024 and 130 in 2025, so a high score flags where a publicly-funded team bid is most likely to land. Baked into the fit score above.">
-      <span class="afn num">${awardFit(p)}</span>
-      <div class="afbody">
-        <div class="aft">Team-funding award-fit — screens this area for public IPCT funding. The facts behind it:</div>
-        ${awardFacts(p)}
-        <div class="afnote">Attachment gap &amp; unmet access are the same demand signals behind the net-gap below; OHT winnability (how little the Health Team is hospital-dominated) is the extra funding-specific factor.</div>
-      </div>
-    </div>
-
     ${gapScale(p)}
 
     <div class="assess1">
       <div class="ah">Overall opportunity</div>
       <ul class="as-pos">${(ASS.pros.length?ASS.pros:['Modest on the headline signals — weigh the numbers below.']).map(x=>`<li>${x}</li>`).join('')}</ul>
       ${(ASS.cons.length||ASS.risks.length)?`<div class="ah sub">Watch-outs</div><ul class="as-neg">${[...ASS.cons,...ASS.risks].map(x=>`<li>${x}</li>`).join('')}</ul>`:''}
+      <div class="ah sub">Team-funding award-fit · <b class="awnum">${awardFit(p)}</b>/100</div>
+      ${awardFacts(p)}
+      <div class="afnote">Each row is a <b>percentile</b> across the 158 areas, with the data point behind it. Attachment gap &amp; unmet access are the same demand signals driving the net-gap above; OHT winnability (how little the sub-region is hospital-dominated) is the extra funding-specific factor. Weighted 50 / 30 / 20 into the award-fit.</div>
     </div>
 
     <div class="dsec">The numbers in context</div>
