@@ -164,10 +164,13 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
   background:var(--panel);border:1px solid var(--line);color:var(--muted);line-height:1.2}
 .billtab .bt:hover{color:var(--ink)}
 .eq.ffs .bt[data-bill=ffs],.eq.ccm .bt[data-bill=ccm],.eq.fho .bt[data-bill=fho]{background:var(--accent);border-color:var(--accent);color:#04121c}
-/* ancillary add-ons apply to capitation models only (CCM top-up / FHO) — hidden for pure FFS */
+/* ancillary add-ons apply to FHO/FHN full capitation only (access bonus, premiums, shadow FFS) */
 .eq .bcap2,.eq .bcap2row{display:none}
-.eq.ccm .bcap2,.eq.fho .bcap2{display:block}
-.eq.ccm .bcap2row,.eq.fho .bcap2row{display:grid}
+.eq.fho .bcap2{display:block}
+.eq.fho .bcap2row{display:grid}
+/* rates line: show only the rate(s) the selected billing model actually uses */
+.eq .r-fee,.eq .r-ccm,.eq .r-cap{display:none}
+.eq.ffs .r-fee,.eq.ccm .r-fee,.eq.ccm .r-ccm,.eq.fho .r-cap{display:inline}
 .billnote{margin:0 0 9px;font-size:11px;color:var(--muted);line-height:1.4;padding:7px 9px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
 .eqctx{margin-bottom:9px;padding:9px 10px;background:var(--panel);border:1px solid var(--line);border-radius:9px}
 .ctxr{font-size:11.5px;color:var(--muted);line-height:2.1}
@@ -290,6 +293,8 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
 .assess1 .ah{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);margin-bottom:4px}
 .assess1 .ah.sub{margin-top:9px}
 .assess1 ul{margin:0;padding-left:16px}
+.assess1 .sbuls{padding-left:0;margin:5px 0 2px}
+.assess1 .opp-gap .sbul{margin:0}
 .assess1 li{font-size:12px;line-height:1.45;margin:3px 0}
 .assess1 .as-pos li{color:var(--ink)}
 .assess1 .as-pos li::marker{color:#2ea36a}
@@ -521,17 +526,18 @@ function buildRanks(){
 }
 function awardFit(p){return Math.round(((RANKF.award||{})[p.code]??0)*100);}
 function awardFacts(p){
-  // reuse the below section's ×-norm, green/red badge so the award justification carries the same data representation
+  // ×-norm badge, only where the badged quantity matches the data point (keeps rate vs headcount from clashing)
   const badge=id=>{const v=DL[id]?DL[id].get(p):null;const c=cmpShort(id,v);if(!c.txt)return '';
-    const g=goodness(id,c.rel);return ` <span class="sn-c ${g>0?'good':g<0?'bad':''}">${c.txt}</span>`;};
-  const row=(v,label,id,detail)=>{const cls=v>=60?'good':v<=40?'bad':'';
-    return `<div class="affrow"><span class="affn ${cls}">${v}</span><span class="affl"><span class="affp">percentile</span> ${label}</span><span class="affd">${detail}${id?badge(id):''}</span></div>`;};
+    return ` <span class="sn-c ${colorOf(id,v)}">${c.txt}</span>`;};
+  // percentile number is always coloured: ≥50 green, <50 red
+  const row=(v,label,detail)=>{const cls=v>=50?'good':'bad';
+    return `<div class="affrow"><span class="affn ${cls}">${v}</span><span class="affl"><span class="affp">percentile</span> ${label}</span><span class="affd">${detail}</span></div>`;};
   const ag=Math.round(p.attachment_gap_score||0), un=Math.round(p.unmet_need_score||0), wn=Math.round(p.oht_winnability_score||0);
   const enrol=p.enrol_rate_pct!=null?Math.round(p.enrol_rate_pct):null;
   return `<div class="affacts">
-    ${row(ag,'attachment gap','unrostered', enrol!=null?`${enrol}% enrolled → ${100-enrol}% un-rostered`:'enrolment rate')}
-    ${row(un,'unmet access','ed_rate', p.ed_rate!=null?`${p.ed_rate} ER visits / 1k`:'ER visits per capita')}
-    ${row(wn,'OHT winnability',null, p.oht_hospital_dominated?'hospital-dominated sub-region (friction)':'high sub-region need, few hospitals')}
+    ${row(ag,'attachment gap', enrol!=null?`${enrol}% enrolled → ${100-enrol}% un-rostered (rate)`:'enrolment rate')}
+    ${row(un,'unmet access', (p.ed_rate!=null?`${p.ed_rate} ER visits / 1k`:'ER visits per capita')+badge('ed_rate'))}
+    ${row(wn,'OHT winnability', p.oht_hospital_dominated?'hospital-dominated sub-region (friction)':'high sub-region need, few hospitals')}
   </div>`;
 }
 function gapVal(p){return RAWGAP[p.code]??0;}
@@ -716,6 +722,15 @@ const esc=s=>(''+s).replace(/"/g,'&quot;').replace(/</g,'&lt;');
 // Is a reading good or bad for OUR opportunity? need/demand high = good; supply/competition high = bad.
 function goodness(id,rel){const dir=(META[id]||{}).dir; if(!dir||dir==='neutral'||!rel)return 0;
   return dir==='supply'? -rel : rel;}
+// binary green/red for ANY stat: above the city norm is good (more demand/market) unless it's a
+// supply/competition metric, where above the norm is bad. Never neutral — every stat gets a colour.
+function colorOf(id,v){const med=CITY[id]; if(med==null||v==null||isNaN(v))return '';
+  const sup=(META[id]||{}).dir==='supply';
+  return ((v>=med)!==sup)?'good':'bad';}
+// one terse stat bullet (big number + ×-norm badge + label + download), shared by the opportunity box and the tiles
+function statBullet(p,id,label){const v=DL[id]?DL[id].get(p):null;if(v==null)return '';
+  const c=cmpShort(id,v),cls=colorOf(id,v);
+  return `<li class="sbul"><b class="sn ${cls}">${fmtVal(id,v)}</b>${c.txt?`<span class="sn-c ${cls}">${c.txt}</span>`:''}<span class="sb-l">${label}</span><button class="dl dlc" data-metric="${id}" title="Download &quot;${esc(META[id]&&META[id].lab||DL[id].lab)}&quot; for all 158 (CSV)">↓</button></li>`;}
 function statRow(id,p){const m=DL[id],mt=META[id]||{},v=m.get(p);
   const c=cmpCity(id,v), s=srcOf(id), g=goodness(id,c.rel);
   const tip=(mt.what||'')+(s?`  —  ${s.label.split(' (')[0]} (${s.vintage})`:'');
@@ -791,22 +806,12 @@ function vintageLine(ids){
 }
 function storyTiles(p,skip){
   const sk=new Set(skip||[]);
-  const V=id=>DL[id]?DL[id].get(p):null;
-  // one bullet = number + comparison badge + short label, with a download button; skipped if deduped, named up top, or missing
-  const bul=(id,label)=>{if(sk.has(id))return '';const v=V(id);if(v==null)return '';
-    const c=cmpShort(id,v),g=goodness(id,c.rel),cls=g>0?'good':g<0?'bad':'';
-    return `<li class="sbul"><b class="sn ${cls}">${fmtVal(id,v)}</b>${c.txt?`<span class="sn-c ${cls}">${c.txt}</span>`:''}<span class="sb-l">${label}</span><button class="dl dlc" data-metric="${id}" title="Download &quot;${esc(META[id]&&META[id].lab||DL[id].lab)}&quot; for all 158 (CSV)">↓</button></li>`;};
-  const notEnrol=(p.enrol_rate_pct!=null)?Math.round(100-p.enrol_rate_pct):null;
-  const ret=p.est_retiring_practices!=null?Math.round(p.est_retiring_practices):null;
+  // shared terse bullet, skipped if it was already shown up in the opportunity box
+  const bul=(id,label)=>sk.has(id)?'':statBullet(p,id,label);
   // a tile renders only if it has at least one real bullet (an extra note alone doesn't keep it alive)
   const tile=(lab,bullets,extra)=>{const body=bullets.join('');if(!body)return '';
     return `<div class="stile"><div class="stl">${lab}</div><ul class="sbuls">${body}${extra||''}</ul></div>`;};
   const tiles=[
-    tile('The gap you’d fill',[
-      bul('unrostered',`no family doctor${notEnrol!=null?` · ${notEnrol}% un-enrolled`:''}`),
-      bul('orphaned','on a doctor 65+'),
-      ret!=null?`<li class="sbul"><b class="sn">${ret}</b><span class="sb-l">practice${ret===1?'':'s'} set to retire nearby</span></li>`:'',
-      bul('ed_rate','avoidable ER use')]),
     tile('Who lives here',[
       bul('pop','residents'), bul('senior_pct','seniors'),
       bul('repro_pop','women 15–49'), bul('newcomer_pct','newcomers'),
@@ -889,8 +894,8 @@ function assess(p){
   if(!risks.length) add(risks,null,'No major red flags in the data.');
 
   const P=pros.slice(0,3), C=cons.slice(0,3), R=risks.slice(0,3);
-  // only the stats actually shown up here get de-duped from the tiles below
-  const used=[...P,...C,...R].map(x=>x.id).filter(Boolean);
+  // gap bullets are handled separately (GAPIDS); here only the watch-out stats get de-duped from the tiles below
+  const used=[...C,...R].map(x=>x.id).filter(Boolean);
   return {pros:P,cons:C,risks:R,used};
 }
 function verdict(fit){return fit>=70?'Strong opportunity':fit>=55?'Solid, with caveats':fit>=40?'Mixed':'Weak — likely well-served';}
@@ -950,11 +955,13 @@ function openDetail(p){
   const notEnrol=(p.enrol_rate_pct!=null)?Math.round(100-p.enrol_rate_pct):null;
   const needsSlip=/^Interprofessional/.test(p.recommended_model||'');
   const ASS=assess(p), ORD=statOrder();
-  // city-comparison badge for an assessment line (so the opportunity box carries the ×-norm context itself)
+  const ret=p.est_retiring_practices!=null?Math.round(p.est_retiring_practices):null;
+  // city-comparison badge for an assessment WATCH-OUT line (so the box carries the ×-norm context itself)
   const asBadge=id=>{if(!id)return '';const v=DL[id]?DL[id].get(p):null;const c=cmpShort(id,v);
     if(!c.txt)return '';const g=goodness(id,c.rel);return ` <span class="as-c ${g>0?'good':g<0?'bad':''}">${c.txt}</span>`;};
-  // tiles below drop any stat already shown above — in the opportunity bullets or the award-fit justification
-  const storyHTML=storyTiles(p,[...ASS.used,'unrostered','ed_rate']);
+  // the gap-you'd-fill bullets now live in the opportunity box; these ids + the watch-out ids are dropped from the tiles below
+  const GAPIDS=['unrostered','orphaned','ed_rate','future_residents'];
+  const storyHTML=storyTiles(p,[...GAPIDS,...ASS.used]);
   $('detailBody').innerHTML=`
     <h2>${p.name}</h2>
     <div class="sub">${p.subregion}${p.oht_hospital_dominated?' · <span class="flagwarn">hospital-dominated Ontario Health Team</span>':''}</div>
@@ -970,28 +977,34 @@ function openDetail(p){
     ${gapScale(p)}
 
     <div class="assess1">
-      <div class="ah">Overall opportunity</div>
-      <ul class="as-pos">${ASS.pros.map(x=>`<li>${x.txt}${asBadge(x.id)}</li>`).join('')}</ul>
+      <div class="ah">Overall opportunity · the gap you’d fill</div>
+      <ul class="sbuls opp-gap">
+        ${statBullet(p,'unrostered',`no family doctor${notEnrol!=null?` · ${notEnrol}% un-rostered`:''}`)}
+        ${statBullet(p,'orphaned','on a doctor 65+ (roster may transfer)')}
+        ${ret!=null?`<li class="sbul"><b class="sn">${ret}</b><span class="sb-l">practice${ret===1?'':'s'} set to retire nearby</span></li>`:''}
+        ${statBullet(p,'ed_rate','avoidable ER use (weak access)')}
+        ${statBullet(p,'future_residents','incoming residents')}
+      </ul>
       ${(ASS.cons.length||ASS.risks.length)?`<div class="ah sub">Watch-outs</div><ul class="as-neg">${[...ASS.cons,...ASS.risks].map(x=>`<li>${x.txt}${asBadge(x.id)}</li>`).join('')}</ul>`:''}
       <div class="ah sub">Team-funding award-fit · <b class="awnum">${awardFit(p)}</b>/100</div>
       ${awardFacts(p)}
-      <div class="afnote">Each row is a <b>percentile</b> rank across the 158 areas — <b>higher = stronger for you</b> (a bigger attachment gap, more unmet ER need, or an easier OHT funding win), so a low number like 32 means this area is comparatively well-served on that signal. The data point behind each sits on the right. Weighted 50 / 30 / 20 into the award-fit.</div>
+      <div class="afnote">Each row is a <b>percentile</b> rank across the 158 areas — <b>higher = stronger for you</b> (a bigger attachment gap, more unmet ER need, or an easier OHT funding win). <b>Attachment gap ranks the enrolment <em>rate</em></b>, so a populous area can rank low here yet still have a large absolute un-rostered headcount (the 1.6× figure in the gap list above). Weighted 50 / 30 / 20 into the award-fit.</div>
     </div>
 
     ${storyHTML?`<div class="dsec">The numbers in context</div>${storyHTML}`:''}
 
-    <div class="dsec">The money — one physician's practice (editable)</div>
+    <div class="dsec">The money — practice cash flow (editable)</div>
     <div class="eq ${defBill}">
       <div class="billtab">
-        <button type="button" class="bt" data-bill="ffs" title="Fee-for-service — bill OHIP per visit">Fee-for-service</button>
-        <button type="button" class="bt" data-bill="ccm" title="Comprehensive Care Model — fee-for-service plus a per-patient enrolment top-up">CCM · capitation-lite</button>
+        <button type="button" class="bt" data-bill="ffs" title="Fee-for-service — bill OHIP per visit">FFS · fee-for-service</button>
+        <button type="button" class="bt" data-bill="ccm" title="Comprehensive Care Model — fee-for-service plus a per-patient enrolment top-up">CCM · Comprehensive Care</button>
         <button type="button" class="bt" data-bill="fho" title="Family Health Organization / Family Health Network — full capitation, paid per enrolled patient">FHO/FHN · full capitation</button>
       </div>
       <div class="billnote" id="v_billnote"></div>
       <div class="eqctx">
-        <div class="ctxr"><input type="number" id="e_roster" value="${es.roster}"> patients × <input type="number" id="e_visits" value="${CI.v}" step="0.1"> visits/yr = <b id="v_totvis">—</b> visits/yr</div>
-        <div class="ctxr">a full-time doctor can see ≈<input type="number" id="e_percap" value="4200"> visits/yr → this roster books <b id="v_load">—</b> of that capacity<span id="v_loadflag"></span></div>
-        <div class="ctxr"><span class="ctxlab">Rates</span> FFS $<input type="number" id="e_fee" value="${CI.fee}">/visit · CCM top-up $<input type="number" id="e_ccm" value="70">/enrolled/yr · FHO $<input type="number" id="e_cap" value="${p.avg_capitation}">/patient/yr</div>
+        <div class="ctxr"><input type="number" id="e_roster" value="${es.roster}"> patients/doctor × <input type="number" id="e_visits" value="${CI.v}" step="0.1"> visits/yr = <b id="v_totvis">—</b> visits/doctor</div>
+        <div class="ctxr"><input type="number" id="e_docs" value="1" min="1"> doctor(s) in the practice → <b id="v_clinvis">—</b> clinic visits/yr · each books <b id="v_load">—</b> of the ≈<input type="number" id="e_percap" value="4200">/yr one-doctor capacity<span id="v_loadflag"></span></div>
+        <div class="ctxr"><span class="ctxlab">Rates</span> <span class="r-fee">FFS $<input type="number" id="e_fee" value="${CI.fee}">/visit</span><span class="r-ccm"> · CCM top-up $<input type="number" id="e_ccm" value="70">/enrolled/yr</span><span class="r-cap"> · FHO capitation $<input type="number" id="e_cap" value="${p.avg_capitation}">/patient/yr</span></div>
         <div class="ctxr bcap2">capitation add-ons <input type="number" id="e_anc" value="35">% <span class="eqh">(access bonus, preventive & chronic-care premiums, shadow FFS, 2024 +10%)</span></div>
         <div class="ctxr intensity" id="v_intensity"></div>
       </div>
@@ -1001,21 +1014,20 @@ function openDetail(p){
         <div class="eqf" title="Ontario FHO/CCM income beyond base capitation: the access bonus (patients staying in-house), preventive-care & chronic-disease premiums, shadow / after-hours FFS billing, and the temporary 2024 +9.95% increase. A percentage of capitation — adjust it.">access bonus · premiums · shadow FFS · 2024 +10% <span class="eqh">(% of capitation)</span></div>
         <div class="eqv" id="v_anc"></div></div>
       <div class="eqline"><div class="eqlab">− Rent</div>
-        <div class="eqf" title="All-in gross (rent + taxes/maintenance/insurance), Class B medical, scaled by local dwelling value. ~1,200 sq ft suits one physician. Verify locally.">$<input type="number" id="e_lease" value="${p.lease_sqft}">/sq ft × <input type="number" id="e_sqft" value="1200"> sq ft</div>
+        <div class="eqf" title="All-in gross (rent + taxes/maintenance/insurance), Class B medical, scaled by local dwelling value. ~1,200 sq ft suits one physician. Verify locally.">$<input type="number" id="e_lease" value="${p.lease_sqft}">/sq ft × <input type="number" id="e_sqft" value="1200"> sq ft/doctor<span id="v_rentmul"></span></div>
         <div class="eqv" id="v_rent"></div></div>
       <div class="eqline"><div class="eqlab">− Staff</div>
         <div class="eqf"><span id="v_moacount">1</span> assistant(s) × $<input type="number" id="e_moa" value="${DATA.summary.econ_assumptions.moa_salary}">/yr<div class="caprow" id="v_staffnote"></div></div>
         <div class="eqv" id="v_staff"></div></div>
       <div class="eqline"><div class="eqlab">− Equipment & software</div>
-        <div class="eqf" title="EMR licence, exam-room equipment amortised over its life, clinical supplies.">$<input type="number" id="e_equip" value="18000">/yr <span class="eqh">(EMR, devices, supplies)</span></div>
+        <div class="eqf" title="EMR licence, exam-room equipment amortised over its life, clinical supplies.">$<input type="number" id="e_equip" value="18000">/yr/doctor<span id="v_equipmul"></span> <span class="eqh">(EMR, devices, supplies)</span></div>
         <div class="eqv" id="v_equip"></div></div>
       <div class="eqline"><div class="eqlab">− Overhead</div>
         <div class="eqf"><input type="number" id="e_oh" value="8">% of revenue <span class="eqh">(billing, admin, utilities)</span></div>
         <div class="eqv" id="v_oh"></div></div>
-      <div class="eqline total"><div class="eqlab">= Your pre-tax take-home</div>
-        <div class="eqf">your pay — before personal income tax</div>
+      <div class="eqline total"><div class="eqlab">= Pre-tax surplus</div>
+        <div class="eqf" id="v_netnote">the practice's cash flow before personal income tax</div>
         <div class="eqv big" id="v_net"></div></div>
-      <div class="eqcompare" id="v_cmp"></div>
     </div>
 
     <div class="btnrow detailfoot">
@@ -1028,7 +1040,7 @@ function openDetail(p){
   const sl=findLayer(p.code);
   if(sl) showLabel(p,sl);
   hoodLayer.setStyle(styleHood);   // re-outline the selected neighbourhood
-  ['e_roster','e_visits','e_percap','e_cap','e_fee','e_ccm','e_anc','e_lease','e_sqft','e_moa','e_equip','e_oh'].forEach(id=>{const el=$(id); if(el)el.oninput=calcEst;});
+  ['e_roster','e_visits','e_percap','e_docs','e_cap','e_fee','e_ccm','e_anc','e_lease','e_sqft','e_moa','e_equip','e_oh'].forEach(id=>{const el=$(id); if(el)el.oninput=calcEst;});
   $('detailBody').querySelectorAll('.billtab .bt').forEach(b=>b.onclick=()=>{
     const eq=document.querySelector('.eq'); eq.classList.remove('ffs','ccm','fho'); eq.classList.add(b.dataset.bill); calcEst();
   });
@@ -1039,18 +1051,22 @@ function openDetail(p){
 function calcEst(){
   const g=id=>{const el=$(id); return el?+el.value||0:0;};
   const roster=g('e_roster'), visits=g('e_visits'), percap=Math.max(1,g('e_percap')),
+    docs=Math.max(1,g('e_docs')),
     cap=g('e_cap'), fee=g('e_fee'), ccm=g('e_ccm'), anc=g('e_anc'),
     lease=g('e_lease'), sqft=g('e_sqft'), moa=g('e_moa'), equip=g('e_equip'), oh=g('e_oh');
   const eq=document.querySelector('.eq');
   const bill=eq&&eq.classList.contains('ccm')?'ccm':eq&&eq.classList.contains('fho')?'fho':'ffs';
   const f=x=>'$'+Math.round(Math.abs(x)).toLocaleString();
-  // ---- explicit panel & capacity math (one clinic = one full-time doctor) ----
-  const totVis=Math.round(roster*visits);
-  const load=totVis/percap;
+  // ---- panel & capacity: roster is per-doctor; the practice is docs × that ----
+  const visPerDoc=Math.round(roster*visits);      // visits one doctor generates
+  const clinVis=visPerDoc*docs;                    // whole-practice visits
+  const panel=roster*docs;                         // whole-practice enrolled patients
+  const load=visPerDoc/percap;                     // per-doctor utilisation (independent of docs)
   const over=load>1.02;
-  if($('v_totvis')) $('v_totvis').textContent=totVis.toLocaleString();
+  if($('v_totvis')) $('v_totvis').textContent=visPerDoc.toLocaleString();
+  if($('v_clinvis')) $('v_clinvis').textContent=clinVis.toLocaleString();
   if($('v_load')){$('v_load').textContent=Math.round(load*100)+'%'; $('v_load').className=over?'neg':'pos';}
-  if($('v_loadflag')) $('v_loadflag').innerHTML=over?` <span class="caphot">— too big for one doctor; trim the roster</span>`:'';
+  if($('v_loadflag')) $('v_loadflag').innerHTML=over?` <span class="caphot">— over one doctor's capacity; trim the per-doctor roster</span>`:'';
   // ---- the three real entry doors ----
   const NOTES={
     ffs:'FFS = fee-for-service. No entry gate — open any time. You bill OHIP per visit, with no capitation floor.',
@@ -1058,24 +1074,27 @@ function calcEst(){
     fho:'FHO / FHN = Family Health Organization / Family Health Network — full capitation. The hard door: managed entry needs a 6-physician group + Ministry-approved “seats”, which open only where need is unmet. Check the award-fit score and hospital-dominated flag above for whether seats are winnable here.'
   };
   if($('v_billnote')) $('v_billnote').textContent=NOTES[bill];
-  // ---- revenue by billing model ----
+  const perDoc=docs>1?` (${docs} doctors)`:'';
+  // ---- revenue by billing model (whole practice) ----
   let rev, revf;
-  if(bill==='ffs'){ rev=totVis*fee; revf=`${totVis.toLocaleString()} visits × ${f(fee)}/visit`; }
+  if(bill==='ffs'){ rev=clinVis*fee; revf=`${clinVis.toLocaleString()} visits × ${f(fee)}/visit${perDoc}`; }
   else if(bill==='ccm'){
-    rev=totVis*fee+roster*ccm;
-    revf=`${totVis.toLocaleString()} visits × ${f(fee)} + ${roster.toLocaleString()} enrolled × ${f(ccm)} top-up`;
-  } else { rev=roster*cap; revf=`${roster.toLocaleString()} enrolled × ${f(cap)}/yr (capitation)`; }
-  // ---- ancillary capitation add-ons (access bonus, premiums, shadow FFS, 2024 +10%) ----
-  // only capitation models (CCM top-up / FHO) carry these; pure FFS does not
-  const capBase = bill==='fho' ? roster*cap : bill==='ccm' ? roster*ccm : 0;
+    rev=clinVis*fee+panel*ccm;
+    revf=`${clinVis.toLocaleString()} visits × ${f(fee)} + ${panel.toLocaleString()} enrolled × ${f(ccm)} top-up${perDoc}`;
+  } else { rev=panel*cap; revf=`${panel.toLocaleString()} enrolled × ${f(cap)}/yr capitation${perDoc}`; }
+  // ---- ancillary capitation add-ons: FHO/FHN full capitation only (the access bonus, premiums &
+  //      shadow FFS are FHO features; FFS and the CCM top-up do not earn them) ----
+  const capBase = bill==='fho' ? panel*cap : 0;
   const ancRev = Math.round(capBase*anc/100);
   const totalRev = rev + ancRev;
   if($('v_anc')) $('v_anc').textContent = ancRev ? '+'+f(ancRev) : '—';
-  // ---- staff scales with visit volume ----
-  const visPerMoa=4500, moaCount=Math.max(1, Math.ceil(totVis/visPerMoa));
+  // ---- costs: staff scales with total visits; rent & equipment scale per doctor ----
+  const visPerMoa=4500, moaCount=Math.max(1, Math.ceil(clinVis/visPerMoa));
   if($('v_staffnote')) $('v_staffnote').textContent=`1 assistant per ≈${visPerMoa.toLocaleString()} visits → ${moaCount}`;
-  const rent=lease*sqft, staff=moa*moaCount, overhead=Math.round(totalRev*oh/100), equipc=equip;
+  const rent=lease*sqft*docs, staff=moa*moaCount, overhead=Math.round(totalRev*oh/100), equipc=equip*docs;
   const net=totalRev-rent-staff-equipc-overhead;
+  if($('v_rentmul')) $('v_rentmul').textContent = docs>1?` × ${docs} doctors`:'';
+  if($('v_equipmul')) $('v_equipmul').textContent = docs>1?` × ${docs}`:'';
   // ---- care-mix note ----
   const CI=careIntensity();
   if($('v_intensity')) $('v_intensity').innerHTML=`care mix: <b>${CI.labs.join(' + ')}</b> ≈ ${CI.v} visits/patient/yr · $${CI.fee}/visit. ${bill==='fho'?'Full capitation pays per enrolled patient, so visit frequency changes workload, not revenue.':bill==='ccm'?'Visits still drive revenue; the top-up adds a per-patient floor.':'Revenue scales with visits.'}`;
@@ -1087,8 +1106,9 @@ function calcEst(){
   $('v_oh').textContent='−'+f(overhead);
   $('v_moacount').textContent=moaCount;
   const net$=$('v_net'); net$.textContent=(net<0?'−':'')+f(net); net$.className='eqv big '+(net>=0?'pos':'neg');
-  const assoc=Math.round(totalRev*(DATA.summary.econ_assumptions.associate_split||0.7)), delta=net-assoc;
-  $('v_cmp').innerHTML=`This take-home <b>is</b> your pay (you don't draw a separate salary). vs a 70/30 associate job (${f(assoc)}): <b class="${delta>=0?'pos':'neg'}">${delta>=0?'+':'−'}${f(delta)}/yr</b> by owning it.`;
+  if($('v_netnote')) $('v_netnote').innerHTML = docs>1
+    ? `whole-practice cash flow before income tax · ≈<b>${f(net/docs)}</b>/doctor`
+    : `the practice's cash flow before personal income tax`;
 }
 
 function findLayer(code){let found=null;hoodLayer.eachLayer(l=>{if(l.feature.properties.code===code)found=l;});return found;}
