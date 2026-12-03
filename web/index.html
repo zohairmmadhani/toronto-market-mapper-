@@ -112,6 +112,11 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
 .tgsub{font-size:11px;color:var(--muted);margin:2px 0 0 24px;line-height:1.25}
 .tghdr{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;cursor:default}
 .tghdr:hover{background:none}
+.tgmore{padding:0!important;background:none!important}
+.tgmore summary{list-style:none;cursor:pointer;font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.4px;color:var(--accent);padding:7px 2px}
+.tgmore summary::-webkit-details-marker{display:none}
+.tgmore summary:hover{color:var(--ink)}
+.tgmoreul{padding:0;margin:0;list-style:none}
 
 /* legend + overlays on map */
 .mapctl{position:absolute;z-index:1000;background:var(--panel);border:1px solid var(--line);
@@ -200,6 +205,16 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
 .dl{border:1px solid var(--line);background:var(--panel);color:var(--muted);border-radius:6px;
   padding:1px 7px;font-size:12px;line-height:1.3;cursor:pointer;white-space:nowrap;align-self:center}
 .dl:hover{border-color:var(--accent);color:var(--accent-ink)}
+.stiles{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+.stile{border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:var(--panel2)}
+.stile .stl{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);margin-bottom:4px}
+.stile .stp{margin:0;font-size:12.5px;line-height:1.5;color:var(--ink)}
+.stp .sn{font-family:"Space Grotesk",sans-serif;font-weight:700}
+.stp .sn.good,.stp .sn-c.good{color:#2ea36a}
+.stp .sn.bad,.stp .sn-c.bad{color:#e85a4f}
+.stp .sn-c{font-size:10.5px;color:var(--muted)}
+.dlrow{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.dlc{font-size:9.5px!important;padding:1px 6px!important;color:var(--muted)}
 /* plain-language assessment */
 .assess{display:grid;gap:8px;margin:10px 0}
 .acol{border:1px solid var(--line);border-left-width:3px;border-radius:9px;padding:7px 11px;background:var(--panel2)}
@@ -223,13 +238,51 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
 .ptile .pl{display:inline-block;min-width:92px;color:var(--muted);font-weight:600;font-size:10.5px;text-transform:uppercase;letter-spacing:.3px;margin-right:4px}
 .ptile .pb{margin:4px 0 0;padding-left:16px}
 .ptile .pb li{font-size:12px;line-height:1.4;margin:3px 0}
-.ptile .pnote{font-weight:400;font-size:10px;color:var(--muted);text-transform:none;letter-spacing:0}
-.awardfit{display:flex;align-items:center;gap:10px;margin:8px 0 2px;padding:8px 11px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
-.awardfit .afn{font-family:"Space Grotesk",sans-serif;font-size:20px;font-weight:700;color:var(--accent);line-height:1}
+.ptile .pnote,.psec .pnote{font-weight:400;font-size:10px;color:var(--muted);text-transform:none;letter-spacing:0}
+.pitchbox{border:1px solid var(--line);border-radius:10px;background:var(--panel2);padding:2px 12px}
+.psec{padding:9px 0;border-top:1px solid var(--line)}
+.psec:first-child{border-top:none}
+.psec .pp{font-size:12.5px;font-weight:700;margin-bottom:3px}
+.psec .pb{margin:0;padding-left:16px}
+.psec .pb li{font-size:12px;line-height:1.4;margin:2px 0}
+.psec .pb .pgov{list-style:none;margin-left:-16px;margin-top:4px;color:var(--muted);font-size:11px}
+.awardfit{display:flex;align-items:flex-start;gap:10px;margin:8px 0 2px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
+.awardfit .afn{font-family:"Space Grotesk",sans-serif;font-size:20px;font-weight:700;color:var(--accent);line-height:1;padding-top:2px}
+.awardfit .afbody{flex:1}
 .awardfit .aft{font-size:11px;color:var(--muted);line-height:1.35}
-.gapnote{margin:4px 0 2px;font-size:11.5px;color:var(--ink);line-height:1.4}
-.gapnote b{font-family:"Space Grotesk",sans-serif;font-size:13px}
-.gapnote span{color:var(--muted);font-size:10.5px}
+.affacts{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 5px}
+.aff{font-size:10.5px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:2px 7px}
+.aff b{font-family:"Space Grotesk",sans-serif;font-size:12px;margin-right:2px}
+.aff.good b{color:#2ea36a}.aff.bad b{color:#e85a4f}
+.afnote{font-size:10px;color:var(--muted);line-height:1.35}
+/* net-gap two-sided scale */
+.gaps{margin:10px 0 2px}
+.gaps-ax{position:relative;height:40px;margin:20px 22px 4px}
+.gaps-line{position:absolute;left:0;right:0;top:10px;height:2px;background:var(--line)}
+.gaps-line::before,.gaps-line::after{content:'';position:absolute;top:-3px;width:0;height:0;border-top:4px solid transparent;border-bottom:4px solid transparent}
+.gaps-line::before{left:-6px;border-right:6px solid var(--line)}
+.gaps-line::after{right:-6px;border-left:6px solid var(--line)}
+.gaps-tick{position:absolute;top:5px;width:2px;height:12px;background:var(--muted);transform:translateX(-50%);border-radius:1px}
+.gaps-mark{position:absolute;top:1px;width:3px;height:20px;background:var(--accent);transform:translateX(-50%);border-radius:2px;box-shadow:0 0 0 2px var(--panel2)}
+.gaps-val{position:absolute;top:-16px;font-family:"Space Grotesk",sans-serif;font-size:11.5px;font-weight:700;color:var(--accent);transform:translateX(-50%);white-space:nowrap}
+.gaps-lab{position:absolute;top:24px;font-size:9.5px;color:var(--muted)}
+.gaps-lab.l{left:0}.gaps-lab.r{right:0}.gaps-lab.z{transform:translateX(-50%)}
+.gaps-cap{font-size:10px;color:var(--muted);line-height:1.35;margin-top:2px}
+.gf{font-size:11px;line-height:1.5;margin-top:5px;color:var(--ink)}
+.gf-k{font-family:var(--mono);font-size:8.5px;text-transform:uppercase;letter-spacing:.3px;margin-right:6px;padding:1px 5px;border-radius:5px}
+.gf.up .gf-k{color:#2ea36a;background:rgba(46,163,106,.14)}
+.gf.dn .gf-k{color:#e85a4f;background:rgba(232,90,79,.14)}
+.gf-c{color:var(--muted);font-size:10px}
+/* combined opportunity assessment */
+.assess1{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel2);margin-top:8px}
+.assess1 .ah{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);margin-bottom:4px}
+.assess1 .ah.sub{margin-top:9px}
+.assess1 ul{margin:0;padding-left:16px}
+.assess1 li{font-size:12px;line-height:1.45;margin:3px 0}
+.assess1 .as-pos li{color:var(--ink)}
+.assess1 .as-pos li::marker{color:#2ea36a}
+.assess1 .as-neg li{color:var(--muted)}
+.assess1 .as-neg li::marker{color:var(--warn)}
 .ptile .pgov{margin-top:6px;color:var(--muted);font-size:11px;list-style:none;margin-left:-16px;padding-top:5px;border-top:1px dashed var(--line)}
 .ptile .pgov b{color:var(--ink)}
 .legkeys{display:flex;flex-direction:column;gap:3px;margin-top:7px;padding-top:6px;border-top:1px solid var(--line)}
@@ -237,7 +290,7 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
 .legkeys .lk{display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--muted);cursor:pointer}
 .legkeys .lk input{margin:0;cursor:pointer;accent-color:var(--accent);width:12px;height:12px;flex:0 0 auto}
 .legkeys .lk:hover{color:var(--ink)}
-.legkeys .dot{width:9px;height:9px;border-radius:50%;flex:0 0 auto;box-shadow:0 0 0 1px rgba(0,0,0,.2)}
+.legkeys .dot{width:11px;height:11px;border-radius:50%;flex:0 0 auto;box-shadow:0 0 0 1.5px rgba(255,255,255,.85)}
 .tgsel{outline:2px solid var(--accent);outline-offset:-2px}
 .dsec{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);margin:16px 0 7px;padding-bottom:4px;border-bottom:1px solid var(--line)}
 .fithead{display:flex;align-items:center;gap:12px;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 14%,var(--panel)),var(--panel2));border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0}
@@ -349,9 +402,9 @@ header,.rail,.detail,.card,.mapctl{backdrop-filter:blur(16px) saturate(1.2);-web
         <div style="font-size:10px;color:var(--muted);margin-top:3px" id="legendFoot">percentile across 158 neighbourhoods</div>
         <div class="legkeys">
           <div class="legkh">Show on map:</div>
-          <label class="lk" data-layer="team"><input type="checkbox" checked><i class="dot" style="background:#37c2a6"></i>Govt-approved capitation sites</label>
-          <label class="lk" data-layer="hosp"><input type="checkbox" checked><i class="dot" style="background:#ff7a5c"></i>Hospitals</label>
-          <label class="lk" data-layer="women"><input type="checkbox" checked><i class="dot" style="background:#d07bff"></i>Women's-health clinics</label>
+          <label class="lk" data-layer="team"><input type="checkbox" checked><i class="dot" style="background:#13c38a"></i>Govt-approved capitation sites</label>
+          <label class="lk" data-layer="hosp"><input type="checkbox" checked><i class="dot" style="background:#ff3b30"></i>Hospitals</label>
+          <label class="lk" data-layer="women"><input type="checkbox" checked><i class="dot" style="background:#b14dff"></i>Women's-health clinics</label>
         </div>
       </div>
       <div id="spin"><div class="sp"></div></div>
@@ -454,6 +507,11 @@ function buildRanks(){
   const vals=Object.values(raw); GAPRANGE={min:Math.min(...vals),max:Math.max(...vals)};
 }
 function awardFit(p){return Math.round(((RANKF.award||{})[p.code]??0)*100);}
+function awardFacts(p){
+  const f=(id,label)=>{const v=Math.round(p[id]||0),cls=v>=60?'good':v<=40?'bad':'';
+    return `<span class="aff ${cls}"><b>${v}</b> ${label}</span>`;};
+  return `<div class="affacts">${f('attachment_gap_score','attachment gap')}${f('unmet_need_score','unmet access')}${f('oht_winnability_score','OHT winnability')}</div>`;
+}
 function gapVal(p){return RAWGAP[p.code]??0;}
 function gapFmt(x){return (x>=0?'+':'')+x.toFixed(2);}
 function whoActive(){return WHOK.filter(k=>WEIGHTS[k]>0);}
@@ -621,6 +679,13 @@ function cmpCity(id,v){const med=CITY[id];if(med==null||v==null||isNaN(v))return
   if(r>=1.12)return{txt:`${r>=10?Math.round(r):r.toFixed(1)}× the city median (${f})`,rel:1};
   if(r<=0.88)return{txt:`${Math.round(r*100)}% of the city median (${f})`,rel:-1};
   return{txt:`about the city median (${f})`,rel:0};}
+// compact comparison for inline prose (e.g. "1.6× city norm", "75% of norm")
+function cmpShort(id,v){const med=CITY[id];if(med==null||v==null||isNaN(v))return{txt:'',rel:0};
+  if(med===0)return{txt:v>0?'none else city-wide':'',rel:v>0?1:0};
+  const r=v/med;
+  if(r>=1.12)return{txt:`${r>=10?Math.round(r):r.toFixed(1)}× city norm`,rel:1};
+  if(r<=0.88)return{txt:`${Math.round(r*100)}% of norm`,rel:-1};
+  return{txt:'≈ city norm',rel:0};}
 function cmpTail(id,rel){const dir=(META[id]||{}).dir;if(!dir||dir==='neutral'||rel===0)return '';
   if(dir==='need')return rel>0?" Above the city norm — a stronger-than-average signal of unmet need.":" Below the city norm — demand here is comparatively modest.";
   return rel>0?" Above the city norm — a relatively crowded field.":" Below the city norm — relatively little competition.";}
@@ -637,6 +702,64 @@ function statRow(id,p){const m=DL[id],mt=META[id]||{},v=m.get(p);
     ${c.txt?`<span class="sr-cmp ${g>0?'good':g<0?'bad':''}">${c.txt}</span>`:''}
     <button class="dl" data-metric="${id}" title="Download &quot;${esc(mt.lab||m.lab)}&quot; for all 158 neighbourhoods (CSV)">↓</button>
   </div>`;}
+
+// ---- net-gap shown as a two-sided scale + the facts that drive it ----
+function gapScale(p){
+  const v=gapVal(p), mn=GAPRANGE.min, mx=GAPRANGE.max, span=(mx-mn)||1;
+  const pct=x=>Math.max(0,Math.min(100,(x-mn)/span*100));
+  const vP=pct(v).toFixed(1), zP=pct(0).toFixed(1);
+  const lift=[], drag=[];
+  const chk=(id,label,bucket)=>{const val=DL[id]?DL[id].get(p):null;const c=cmpShort(id,val);if(c.rel>0)bucket.push(`${label} <span class="gf-c">${c.txt}</span>`);};
+  chk('unrostered','un-rostered demand',lift); chk('ed_rate','ER overflow',lift);
+  chk('orphaned','retiring rosters',lift);     chk('future_residents','incoming residents',lift);
+  chk('fp_within_5km','nearby clinics',drag);  chk('walkins_3km','walk-in competition',drag);
+  chk('team_near','funded teams',drag);        chk('mover_rate_5yr','patient churn',drag);
+  const facts=`
+    ${lift.length?`<div class="gf up"><span class="gf-k">lifts it</span>${lift.slice(0,3).join(' · ')}</div>`:''}
+    ${drag.length?`<div class="gf dn"><span class="gf-k">holds it back</span>${drag.slice(0,3).join(' · ')}</div>`:''}
+    ${!lift.length&&!drag.length?`<div class="gf">Near the city norm on every driver.</div>`:''}`;
+  return `<div class="gaps">
+    <div class="gaps-ax">
+      <span class="gaps-line"></span>
+      <span class="gaps-tick" style="left:0%"></span>
+      <span class="gaps-tick" style="left:100%"></span>
+      <span class="gaps-tick" style="left:${zP}%"></span>
+      <span class="gaps-mark" style="left:${vP}%"></span>
+      <span class="gaps-val" style="left:${vP}%">${gapFmt(v)}</span>
+      <span class="gaps-lab l">${gapFmt(mn)}</span>
+      <span class="gaps-lab z" style="left:${zP}%">0</span>
+      <span class="gaps-lab r">${gapFmt(mx)}</span>
+    </div>
+    <div class="gaps-cap">Net-gap index — raw demand − supply − churn, the magnitude behind the percentile rank.</div>
+    ${facts}
+  </div>`;
+}
+
+// ---- "Key numbers" as 4 themed story tiles: prose that ties the stats together ----
+const SHORT={unrostered:'un-rostered',orphaned:'on 65+ doc',ed_rate:'ER rate',future_residents:'future pop',
+ new_dwellings:'new homes',pop:'population',senior_pct:'seniors',youth_share:'age 20–39',newcomer_pct:'newcomers',
+ repro_pop:'women 15–49',mover_rate_5yr:'movers',pct_pre1980:'pre-1980',fp_within_5km:'family practices',
+ walkins_3km:'walk-ins',team_near:'teams',ltc_near:'LTC homes',sports_supply_near:'physio/sports'};
+function storyTiles(p){
+  const V=id=>DL[id]?DL[id].get(p):null;
+  const cnum=id=>{const v=V(id);if(v==null)return '—';const c=cmpShort(id,v),g=goodness(id,c.rel),cls=g>0?'good':g<0?'bad':'';
+    return `<b class="sn ${cls}">${fmtVal(id,v)}</b>${c.txt?` <span class="sn-c ${cls}">${c.txt}</span>`:''}`;};
+  const chips=ids=>`<div class="dlrow">${ids.filter(id=>DL[id]&&V(id)!=null).map(id=>
+    `<button class="dl dlc" data-metric="${id}" title="Download &quot;${esc(META[id]&&META[id].lab||DL[id].lab)}&quot; for all 158 (CSV)">↓ ${SHORT[id]||id}</button>`).join('')}</div>`;
+  const notEnrol=(p.enrol_rate_pct!=null)?Math.round(100-p.enrol_rate_pct):null;
+  const ret=p.est_retiring_practices!=null?Math.round(p.est_retiring_practices):null;
+  const t1=`About ${cnum('unrostered')} residents have no family doctor${notEnrol!=null?` (${notEnrol}% un-enrolled)`:''}${V('orphaned')!=null?`, and ${cnum('orphaned')} sit with a doctor 65+ whose roster may soon need a new home`:''}.${ret!=null?` Roughly <b>${ret}</b> nearby practice${ret===1?'':'s'} look set to retire out.`:''}${V('ed_rate')!=null?` Avoidable ER use runs ${cnum('ed_rate')} — the classic sign of thin access.`:''}`;
+  const t2=`Of ${cnum('pop')} residents, ${cnum('senior_pct')} are seniors${V('repro_pop')!=null?` and ${cnum('repro_pop')} are women of reproductive age`:''}.${V('newcomer_pct')!=null?` Newcomers make up ${cnum('newcomer_pct')}, often unattached and still arriving.`:''}${V('youth_share')!=null?` ${cnum('youth_share')} are young adults (20–39).`:''}${V('ltc_near')>0?` ${cnum('ltc_near')} long-term-care home${V('ltc_near')===1?'':'s'} sit nearby.`:''}`;
+  const t3=`Building permits point to ${cnum('future_residents')} future residents${V('new_dwellings')!=null?` across ${cnum('new_dwellings')} new homes`:''}. ${cnum('mover_rate_5yr')} moved in within five years — churn means more people shopping for a doctor${V('pct_pre1980')!=null?`, while ${cnum('pct_pre1980')} of housing predates 1980 (a settled, aging base)`:''}.`;
+  const t4=`Within reach sit ${cnum('fp_within_5km')} family practices and ${cnum('walkins_3km')} walk-in clinics${V('team_near')!=null?`, plus ${cnum('team_near')} funded primary-care team${V('team_near')===1?'':'s'}`:''}${V('sports_supply_near')>0?` and ${cnum('sports_supply_near')} physio / sports-med sites`:''}. Toggle hospitals and women's-health clinics from the map legend.`;
+  const tile=(lab,body,ids)=>`<div class="stile"><div class="stl">${lab}</div><p class="stp">${body}</p>${chips(ids)}</div>`;
+  return `<div class="stiles">
+    ${tile('The gap you’d fill',t1,['unrostered','orphaned','ed_rate'])}
+    ${tile('Who lives here',t2,['pop','senior_pct','repro_pop','newcomer_pct','youth_share','ltc_near'])}
+    ${tile('Where it’s heading',t3,['future_residents','new_dwellings','mover_rate_5yr','pct_pre1980'])}
+    ${tile('Your competition',t4,['fp_within_5km','walkins_3km','team_near','sports_supply_near'])}
+  </div>`;
+}
 
 // ---- Entry-model choices, explained ----
 function buildAs(p){const m=p.recommended_model||'';
@@ -754,7 +877,7 @@ function openDetail(p){
   const pitch=p.pitch.map(t=>`<li>${t}</li>`).join('');
   const fit=optScore(p);
   const whoOn=WHO.filter(c=>WEIGHTS[c.k]>0).map(c=>c.lab.toLowerCase());
-  const focusTxt=whoOn.length?('tuned to: '+whoOn.join(' · ')):'net supply–demand gap — demand minus nearby clinics, hospital pull & churn';
+  const focusTxt=whoOn.length?('tuned to: '+whoOn.join(' · ')):'';
   const n=x=>x!=null?(+x).toLocaleString():'–';
   const unr=unrostered(p);
   const notEnrol=(p.enrol_rate_pct!=null)?Math.round(100-p.enrol_rate_pct):null;
@@ -767,62 +890,55 @@ function openDetail(p){
     <div class="fithead">
       <div class="fh-n num">${fit}</div>
       <div class="fh-r">
-        <div class="fh-lab" title="This is a percentile RANK, not an absolute score. ${fit}/100 means this neighbourhood ranks above ${fit}% of the 158 — it spreads the map evenly. The actual magnitude it's ranked from is the net-gap index just below.">${verdict(fit)} · ${fit}/100 percentile rank <span class="fh-q">ⓘ</span></div>
-        <div class="fh-d">${focusTxt}</div>
+        <div class="fh-lab" title="Fit = net supply–demand gap: demand minus nearby clinics, hospital pull and churn. It's shown as a percentile RANK (not an absolute score) — ${fit}/100 means this neighbourhood ranks above ${fit}% of the 158, which spreads the map evenly. The raw magnitude it's ranked from is the net-gap scale just below.">${verdict(fit)} · ${fit}/100 percentile rank <span class="fh-q">ⓘ</span></div>
+        ${focusTxt?`<div class="fh-d">${focusTxt}</div>`:''}
       </div>
     </div>
 
-    <div class="awardfit" title="Modeled on how Ontario scores Interprofessional Primary Care Team (IPCT) bids: attachment gap 50% · unmet access 30% · OHT winnability 20%. The province funded 78 teams in 2024 and 130 in 2025, so a high score flags where a publicly-funded team bid is most likely to land. This is baked into the fit score above.">
+    <div class="awardfit" title="Modeled on how Ontario scores Interprofessional Primary Care Team (IPCT) bids: attachment gap 50% · unmet access 30% · OHT winnability 20%. The province funded 78 teams in 2024 and 130 in 2025, so a high score flags where a publicly-funded team bid is most likely to land. Baked into the fit score above.">
       <span class="afn num">${awardFit(p)}</span>
-      <span class="aft">Team-funding award-fit — how well this area would screen for public IPCT funding (attachment gap · unmet access · OHT winnability). 78 teams funded 2024, 130 in 2025.</span>
-    </div>
-
-    <div class="gapnote" title="The fit score above is a percentile RANK (0–100) so the map spreads cleanly. This is the raw number behind that rank — demand minus supply, competition and churn — so you can see how far apart neighbourhoods really are, not just their order.">
-      Net-gap index <b>${gapFmt(gapVal(p))}</b> <span>on a ${gapFmt(GAPRANGE.min)} … ${gapFmt(GAPRANGE.max)} city scale — the raw demand − supply − churn value the 0–100 rank is built from.</span>
-    </div>
-
-    <div class="assess">
-      <div class="acol ok"><div class="ah">Opportunity</div><ul>${ASS.pros.map(x=>`<li>${x}</li>`).join('')}</ul></div>
-      <div class="acol no"><div class="ah">Blockers</div><ul>${ASS.cons.map(x=>`<li>${x}</li>`).join('')}</ul></div>
-      <div class="acol rk"><div class="ah">Risks</div><ul>${ASS.risks.map(x=>`<li>${x}</li>`).join('')}</ul></div>
-    </div>
-
-    <div class="dsec">Key numbers</div>
-    <div class="stats">
-      <div class="statrow" title="Practices whose lead doctor is 65+ and likely to retire without a named successor. Derived: patients on a 65+ doctor (OCHPP/ICES 2024) ÷ a typical ~1,250-patient panel.">
-        <span class="sr-v num">${p.est_retiring_practices!=null?'≈'+Math.round(p.est_retiring_practices):'—'}</span>
-        <span class="sr-k">Practices likely retiring soon${p.est_orphaned_patients?` · ${n(p.est_orphaned_patients)} patients on a 65+ doctor`:''}</span>
-        <span class="sr-cmp">${p.retirement_measured?'OCHPP/ICES 2024':'estimated'}</span>
+      <div class="afbody">
+        <div class="aft">Team-funding award-fit — screens this area for public IPCT funding. The facts behind it:</div>
+        ${awardFacts(p)}
+        <div class="afnote">Attachment gap &amp; unmet access are the same demand signals behind the net-gap below; OHT winnability (how little the Health Team is hospital-dominated) is the extra funding-specific factor.</div>
       </div>
-      ${statRow('unrostered',p)}
-      ${ORD.filter(id=>!STAT_HIDE.includes(id)).map(id=>statRow(id,p)).join('')}
     </div>
 
-    <div class="dsec">The pitch — punchy, by party</div>
-    <div class="pitch2">
-      <div class="ptile">
+    ${gapScale(p)}
+
+    <div class="assess1">
+      <div class="ah">Overall opportunity</div>
+      <ul class="as-pos">${(ASS.pros.length?ASS.pros:['Modest on the headline signals — weigh the numbers below.']).map(x=>`<li>${x}</li>`).join('')}</ul>
+      ${(ASS.cons.length||ASS.risks.length)?`<div class="ah sub">Watch-outs</div><ul class="as-neg">${[...ASS.cons,...ASS.risks].map(x=>`<li>${x}</li>`).join('')}</ul>`:''}
+    </div>
+
+    <div class="dsec">The numbers in context</div>
+    ${storyTiles(p)}
+
+    <div class="dsec">The pitch — one ask per party</div>
+    <div class="pitchbox">
+      <div class="psec">
         <div class="pp">Landlord</div>
         <ul class="pb">
-          <li>Problem: medical fit-out space is slow to fill in a soft market (~$${p.lease_sqft}/sq ft here).</li>
+          <li>Problem: soft market, GTA office vacancy near record highs (~$${p.lease_sqft}/sq ft here).</li>
           <li>Ask: ~${n(DATA.summary.econ_assumptions.clinic_sqft)} sq ft, long lease, fit-out allowance.</li>
-          <li>Offer: a 10–15-yr anchor tenant on publicly-funded rent; daily foot traffic for a pharmacy/lab.</li>
+          <li>Offer: a 10–15-yr anchor on public rent; foot traffic for a pharmacy/lab.</li>
         </ul>
       </div>
-      <div class="ptile">
+      <div class="psec">
         <div class="pp">Retiring doctor</div>
         <ul class="pb">
-          <li>Problem: ≈${p.est_retiring_practices!=null?Math.round(p.est_retiring_practices):'—'} nearby practice(s) led by a 65+ doctor (${n(p.est_orphaned_patients)} patients) face closure with no successor.</li>
-          <li>Ask: a warm roster hand-over + a few months' overlap.</li>
-          <li>Offer: keep their patients attached; pay for the practice's goodwill.</li>
+          <li>≈${p.est_retiring_practices!=null?Math.round(p.est_retiring_practices):'—'} practices with a 65+ lead nearby — take the roster, keep patients attached.</li>
+          <li>Goodwill cost ≈ <b>$${n(Math.round(((es&&es.roster)||1250)*20))}</b> <span class="pnote">(~$20/chart; family-practice goodwill is modest — often $10–40/chart, sometimes nominal)</span>.</li>
         </ul>
       </div>
-      <div class="ptile">
-        <div class="pp">Ontario Health Team<span class="pnote"> — the provincial body accountable for the region's care</span></div>
+      <div class="psec">
+        <div class="pp">Ontario Health Team<span class="pnote"> — the accountable provincial body</span></div>
         <ul class="pb">
-          <li>Problem: ~${n(unr)} residents unattached${p.ed_rate!=null?`; avoidable ER ${p.ed_rate}/1k`:''} — both on their scorecard.</li>
-          <li>Ask: endorsement to add capacity${needsSlip?' + sponsorship of the team-funding bid':''}.</li>
-          <li>Offer: fewer unattached residents, lower ER burden — directly on their mandate.</li>
-          <li class="pgov">Why they care: their targets are <b>attachment</b> (everyone with a family doctor) and <b>cost</b> — unattached patients fall back on the ER, the most expensive door. New funding flows to attachment in under-served areas, not more walk-in volume.</li>
+          <li>Problem: ~${n(unr)} unattached${p.ed_rate!=null?`; ER ${p.ed_rate}/1k`:''} — on their scorecard.</li>
+          <li>Ask: endorsement to add capacity${needsSlip?' + team-funding sponsorship':''}.</li>
+          <li>Offer: fewer unattached, less ER load — their mandate.</li>
+          <li class="pgov">Why they care: attachment + cost — ER overflow is their expensive failure mode.</li>
         </ul>
       </div>
     </div>
@@ -866,6 +982,7 @@ function openDetail(p){
     </div>
   `;
   $('detail').classList.add('open');
+  $('detail').scrollTop=0;   // always show the new neighbourhood from the top
   wireDL($('detailBody'));
   const sl=findLayer(p.code);
   if(sl) showLabel(p,sl);
@@ -944,15 +1061,18 @@ function renderTargets(){
     .map(p=>({p,fit:optScore(p),size:unrostered(p)}))
     .map(x=>({...x,opp:Math.round(x.fit/100*x.size)}))   // opportunity = fit × un-rostered demand
     .sort((a,b)=>b.fit-a.fit || b.opp-a.opp).slice(0,10);   // rank by fit score (tie-break on raw opportunity)
-  const t=feats.map(({p,fit,size,opp},i)=>{
+  const row=({p,fit,size},i)=>{
     const bits=[`gap ${gapFmt(gapVal(p))}`,`${fmtK(size)} un-rostered`];
     if(p.est_orphaned_patients) bits.push(`${fmtK(p.est_orphaned_patients)} on a 65+ doc`);
     if(p.ed_rate!=null) bits.push(`${p.ed_rate}/1k ER`);
     const sel=selected&&p.code===selected.code;
     return `<li data-code="${p.code}" class="${sel?'tgsel':''}">
       <div class="tgrow1"><span class="tgrank">${i+1}</span><span class="tgname">${p.name}</span><span class="tgfit num">${fit}</span></div>
-      <div class="tgsub">${bits.join(' · ')}</div></li>`;}).join('');
-  $('targets').innerHTML=`<li class="tghdr"><span>neighbourhood · the numbers behind it</span><span>percentile</span></li>`+t;
+      <div class="tgsub">${bits.join(' · ')}</div></li>`;};
+  const rows=feats.map(row);
+  const hdr=`<li class="tghdr"><span>neighbourhood · the numbers behind it</span><span>percentile</span></li>`;
+  const more=rows.length>5?`<li class="tgmore"><details><summary>Show ranks 6–${rows.length}</summary><ul class="targetlist tgmoreul">${rows.slice(5).join('')}</ul></details></li>`:'';
+  $('targets').innerHTML=hdr+rows.slice(0,5).join('')+more;
   $('targets').querySelectorAll('li[data-code]').forEach(li=>li.onclick=()=>{
     const l=findLayer(li.dataset.code);
     if(l){ openDetail(l.feature.properties); map.fitBounds(l.getBounds(),{maxZoom:14,padding:[40,40]}); }  // click = jump there
@@ -990,12 +1110,12 @@ async function init(){
   const facLayer=(list,style,pfx)=>L.layerGroup((list||[]).filter(x=>x.lat&&x.lon).map(x=>
     L.circleMarker([x.lat,x.lon],style).bindTooltip(pfx+(x.name||'—'),{direction:'top'})));
   const hospLayer=facLayer(facilities.facilities.filter(x=>x.kind==='hospital'),
-    {radius:5,color:'#ff7a5c',weight:1.4,fillColor:'#ff7a5c',fillOpacity:.55},'🏥 Hospital: ');
+    {radius:5.5,color:'#fff',weight:1.5,fillColor:'#ff3b30',fillOpacity:.95},'🏥 Hospital: ');
   const womenLayer=facLayer(facilities.women_supply,
-    {radius:5,color:'#d07bff',weight:1.4,fillColor:'#d07bff',fillOpacity:.65},"♀ Women's-health clinic: ");
+    {radius:5.5,color:'#fff',weight:1.5,fillColor:'#b14dff',fillOpacity:.95},"♀ Women's-health clinic: ");
   const KIND={fht:'Family Health Team',chc:'Community Health Centre',nplc:'NP-led clinic'};
   const teamLayer=facLayer(facilities.facilities.filter(x=>KIND[x.kind]),
-    {radius:5,color:'#37c2a6',weight:1.4,fillColor:'#37c2a6',fillOpacity:.6},'✚ Govt-approved capitation/team site: ');
+    {radius:5.5,color:'#fff',weight:1.5,fillColor:'#13c38a',fillOpacity:.95},'✚ Govt-approved capitation/team site: ');
   hospLayer.addTo(map); womenLayer.addTo(map); teamLayer.addTo(map);
   // the legend's pin rows double as layer toggles
   const LAYERS={team:teamLayer,hosp:hospLayer,women:womenLayer};
