@@ -1074,6 +1074,8 @@ function econDefaults(p, bill){
   // higher-frequency FFS therefore holds a smaller panel, leaner capitation a larger one
   const capRoster = Math.floor(4200/visits/10)*10;
   return {
+    // FFS & CCM are solo enrolment models (1 doctor); FHO/FHN is a group — default to its 6-physician minimum
+    e_docs: bill==='fho'?6:1,
     e_roster: Math.min(Math.round(baseRoster*rosterF/10)*10, capRoster),
     e_visits: visits,
     e_percap: 4200,
@@ -1093,7 +1095,7 @@ function econDefaults(p, bill){
 function applyEconDefaults(p, bill){
   const d=econDefaults(p, bill);
   for(const id in d){const el=$(id); if(el) el.value=d[id];}
-  const label={ffs:'fee-for-service',ccm:'CCM',fho:'FHO/FHN capitation'}[bill]||bill;
+  const label={ffs:'solo fee-for-service',ccm:'solo CCM',fho:`FHO/FHN capitation (${d.e_docs}-physician group)`}[bill]||bill;
   if($('v_seed')) $('v_seed').innerHTML=`Seeded to a steady-state <b>${label}</b> practice in <b>${p.name}</b> — edit any figure to test your own.`;
 }
 function calcEst(){
