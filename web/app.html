@@ -163,6 +163,10 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
   background:var(--panel);border:1px solid var(--line);color:var(--muted);line-height:1.2}
 .billtab .bt:hover{color:var(--ink)}
 .eq.ffs .bt[data-bill=ffs],.eq.ccm .bt[data-bill=ccm],.eq.fho .bt[data-bill=fho]{background:var(--accent);border-color:var(--accent);color:#04121c}
+/* ancillary add-ons apply to capitation models only (CCM top-up / FHO) — hidden for pure FFS */
+.eq .bcap2,.eq .bcap2row{display:none}
+.eq.ccm .bcap2,.eq.fho .bcap2{display:block}
+.eq.ccm .bcap2row,.eq.fho .bcap2row{display:grid}
 .billnote{margin:0 0 9px;font-size:11px;color:var(--muted);line-height:1.4;padding:7px 9px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
 .eqctx{margin-bottom:9px;padding:9px 10px;background:var(--panel);border:1px solid var(--line);border-radius:9px}
 .ctxr{font-size:11.5px;color:var(--muted);line-height:2.1}
@@ -204,16 +208,20 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
 .dl{border:1px solid var(--line);background:var(--panel);color:var(--muted);border-radius:6px;
   padding:1px 7px;font-size:12px;line-height:1.3;cursor:pointer;white-space:nowrap;align-self:center}
 .dl:hover{border-color:var(--accent);color:var(--accent-ink)}
-.stiles{display:flex;flex-direction:column;gap:8px;margin-top:4px}
-.stile{border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:var(--panel2)}
-.stile .stl{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);margin-bottom:4px}
-.stile .stp{margin:0;font-size:12.5px;line-height:1.5;color:var(--ink)}
-.stp .sn{font-family:"Space Grotesk",sans-serif;font-weight:700}
-.stp .sn.good,.stp .sn-c.good{color:#2ea36a}
-.stp .sn.bad,.stp .sn-c.bad{color:#e85a4f}
-.stp .sn-c{font-size:10.5px;color:var(--muted)}
-.dlrow{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
-.dlc{font-size:9.5px!important;padding:1px 6px!important;color:var(--muted)}
+.stiles{display:flex;flex-direction:column;gap:7px;margin-top:4px}
+.stile{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--panel2)}
+.stile .stl{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);margin-bottom:5px}
+.sbuls{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}
+.sbul{display:flex;align-items:baseline;gap:7px;font-size:12px;line-height:1.3}
+.sbul .sn{font-family:"Space Grotesk",sans-serif;font-weight:700;color:var(--ink);min-width:46px;text-align:right}
+.sbul .sn-c{font-size:9.5px;color:var(--muted);white-space:nowrap}
+.sbul .sn.good,.sbul .sn-c.good{color:#2ea36a}
+.sbul .sn.bad,.sbul .sn-c.bad{color:#e85a4f}
+.sbul .sb-l{color:var(--muted);flex:1}
+.sbul .dl.dlc{margin-left:auto;opacity:.45;align-self:center}
+.sbul .dl.dlc:hover{opacity:1}
+.sb-note{list-style:none;font-size:10px;color:var(--muted);font-style:italic;margin-top:4px;opacity:.85}
+.dlc{font-size:9.5px!important;padding:0 5px!important;color:var(--muted)}
 /* plain-language assessment */
 .assess{display:grid;gap:8px;margin:10px 0}
 .acol{border:1px solid var(--line);border-left-width:3px;border-radius:9px;padding:7px 11px;background:var(--panel2)}
@@ -747,22 +755,30 @@ const SHORT={unrostered:'un-rostered',orphaned:'on 65+ doc',ed_rate:'ER rate',fu
  walkins_3km:'walk-ins',team_near:'teams',ltc_near:'LTC homes',sports_supply_near:'physio/sports'};
 function storyTiles(p){
   const V=id=>DL[id]?DL[id].get(p):null;
-  const cnum=id=>{const v=V(id);if(v==null)return '—';const c=cmpShort(id,v),g=goodness(id,c.rel),cls=g>0?'good':g<0?'bad':'';
-    return `<b class="sn ${cls}">${fmtVal(id,v)}</b>${c.txt?` <span class="sn-c ${cls}">${c.txt}</span>`:''}`;};
-  const chips=ids=>`<div class="dlrow">${ids.filter(id=>DL[id]&&V(id)!=null).map(id=>
-    `<button class="dl dlc" data-metric="${id}" title="Download &quot;${esc(META[id]&&META[id].lab||DL[id].lab)}&quot; for all 158 (CSV)">↓ ${SHORT[id]||id}</button>`).join('')}</div>`;
+  // one bullet = number + comparison badge + short label, with a download button; renders only if present
+  const bul=(id,label)=>{const v=V(id);if(v==null)return '';
+    const c=cmpShort(id,v),g=goodness(id,c.rel),cls=g>0?'good':g<0?'bad':'';
+    return `<li class="sbul"><b class="sn ${cls}">${fmtVal(id,v)}</b>${c.txt?`<span class="sn-c ${cls}">${c.txt}</span>`:''}<span class="sb-l">${label}</span><button class="dl dlc" data-metric="${id}" title="Download &quot;${esc(META[id]&&META[id].lab||DL[id].lab)}&quot; for all 158 (CSV)">↓</button></li>`;};
   const notEnrol=(p.enrol_rate_pct!=null)?Math.round(100-p.enrol_rate_pct):null;
   const ret=p.est_retiring_practices!=null?Math.round(p.est_retiring_practices):null;
-  const t1=`About ${cnum('unrostered')} residents have no family doctor${notEnrol!=null?` (${notEnrol}% un-enrolled)`:''}${V('orphaned')!=null?`, and ${cnum('orphaned')} sit with a doctor 65+ whose roster may soon need a new home`:''}.${ret!=null?` Roughly <b>${ret}</b> nearby practice${ret===1?'':'s'} look set to retire out.`:''}${V('ed_rate')!=null?` Avoidable ER use runs ${cnum('ed_rate')} — the classic sign of thin access.`:''}`;
-  const t2=`Of ${cnum('pop')} residents, ${cnum('senior_pct')} are seniors${V('repro_pop')!=null?` and ${cnum('repro_pop')} are women of reproductive age`:''}.${V('newcomer_pct')!=null?` Newcomers make up ${cnum('newcomer_pct')}, often unattached and still arriving.`:''}${V('youth_share')!=null?` ${cnum('youth_share')} are young adults (20–39).`:''}${V('ltc_near')>0?` ${cnum('ltc_near')} long-term-care home${V('ltc_near')===1?'':'s'} sit nearby.`:''}`;
-  const t3=`Building permits point to ${cnum('future_residents')} future residents${V('new_dwellings')!=null?` across ${cnum('new_dwellings')} new homes`:''}. ${cnum('mover_rate_5yr')} moved in within five years — churn means more people shopping for a doctor${V('pct_pre1980')!=null?`, while ${cnum('pct_pre1980')} of housing predates 1980 (a settled, aging base)`:''}.`;
-  const t4=`Within reach sit ${cnum('fp_within_5km')} family practices and ${cnum('walkins_3km')} walk-in clinics${V('team_near')!=null?`, plus ${cnum('team_near')} funded primary-care team${V('team_near')===1?'':'s'}`:''}${V('sports_supply_near')>0?` and ${cnum('sports_supply_near')} physio / sports-med sites`:''}. Toggle hospitals and women's-health clinics from the map legend.`;
-  const tile=(lab,body,ids)=>`<div class="stile"><div class="stl">${lab}</div><p class="stp">${body}</p>${chips(ids)}</div>`;
+  const tile=(lab,bullets,extra)=>`<div class="stile"><div class="stl">${lab}</div><ul class="sbuls">${bullets.join('')}${extra||''}</ul></div>`;
   return `<div class="stiles">
-    ${tile('The gap you’d fill',t1,['unrostered','orphaned','ed_rate'])}
-    ${tile('Who lives here',t2,['pop','senior_pct','repro_pop','newcomer_pct','youth_share','ltc_near'])}
-    ${tile('Where it’s heading',t3,['future_residents','new_dwellings','mover_rate_5yr','pct_pre1980'])}
-    ${tile('Your competition',t4,['fp_within_5km','walkins_3km','team_near','sports_supply_near'])}
+    ${tile('The gap you’d fill',[
+      bul('unrostered',`no family doctor${notEnrol!=null?` · ${notEnrol}% un-enrolled`:''}`),
+      bul('orphaned','on a doctor 65+'),
+      ret!=null?`<li class="sbul"><b class="sn">${ret}</b><span class="sb-l">practice${ret===1?'':'s'} set to retire nearby</span></li>`:'',
+      bul('ed_rate','avoidable ER use')])}
+    ${tile('Who lives here',[
+      bul('pop','residents'), bul('senior_pct','seniors'),
+      bul('repro_pop','women 15–49'), bul('newcomer_pct','newcomers'),
+      bul('youth_share','age 20–39'), bul('ltc_near','LTC homes nearby')])}
+    ${tile('Where it’s heading',[
+      bul('future_residents','incoming residents'), bul('new_dwellings','new homes permitted'),
+      bul('mover_rate_5yr','moved in <5 yrs'), bul('pct_pre1980','housing pre-1980')])}
+    ${tile('Your competition',[
+      bul('fp_within_5km','family practices ≤5 km'), bul('walkins_3km','walk-ins ≤3 km'),
+      bul('team_near','funded teams'), bul('sports_supply_near','physio / sports sites')],
+      `<li class="sb-note">toggle hospitals &amp; women’s-health clinics from the legend</li>`)}
   </div>`;
 }
 
@@ -942,7 +958,7 @@ function openDetail(p){
       </div>
     </div>
 
-    <div class="dsec">The money — one clinic, one owner (editable)</div>
+    <div class="dsec">The money — one physician's practice (editable)</div>
     <div class="eq ${defBill}">
       <div class="billtab">
         <button type="button" class="bt" data-bill="ffs">Fee-for-service</button>
@@ -954,12 +970,16 @@ function openDetail(p){
         <div class="ctxr"><input type="number" id="e_roster" value="${es.roster}"> patients × <input type="number" id="e_visits" value="${CI.v}" step="0.1"> visits/yr = <b id="v_totvis">—</b> visits/yr</div>
         <div class="ctxr">one full-time doctor handles ≈<input type="number" id="e_percap" value="4200">/yr → clinic load <b id="v_load">—</b><span id="v_loadflag"></span></div>
         <div class="ctxr">rates: FFS $<input type="number" id="e_fee" value="${CI.fee}">/visit · CCM top-up $<input type="number" id="e_ccm" value="70">/enrolled/yr · FHO $<input type="number" id="e_cap" value="${p.avg_capitation}">/patient/yr</div>
+        <div class="ctxr bcap2">capitation add-ons <input type="number" id="e_anc" value="35">% <span class="eqh">(access bonus, preventive & chronic-care premiums, shadow FFS, 2024 +10%)</span></div>
         <div class="ctxr intensity" id="v_intensity"></div>
       </div>
-      <div class="eqline"><div class="eqlab">Revenue</div>
+      <div class="eqline"><div class="eqlab">Base revenue</div>
         <div class="eqf" id="v_revf"></div><div class="eqv" id="v_rev"></div></div>
+      <div class="eqline bcap2row"><div class="eqlab">+ Ancillary</div>
+        <div class="eqf" title="Ontario FHO/CCM income beyond base capitation: the access bonus (patients staying in-house), preventive-care & chronic-disease premiums, shadow / after-hours FFS billing, and the temporary 2024 +9.95% increase. A percentage of capitation — adjust it.">access bonus · premiums · shadow FFS · 2024 +10% <span class="eqh">(% of capitation)</span></div>
+        <div class="eqv" id="v_anc"></div></div>
       <div class="eqline"><div class="eqlab">− Rent</div>
-        <div class="eqf" title="All-in gross (rent + taxes/maintenance/insurance), Class B medical, scaled by local dwelling value. Verify locally.">$<input type="number" id="e_lease" value="${p.lease_sqft}">/sq ft × <input type="number" id="e_sqft" value="${DATA.summary.econ_assumptions.clinic_sqft}"> sq ft</div>
+        <div class="eqf" title="All-in gross (rent + taxes/maintenance/insurance), Class B medical, scaled by local dwelling value. ~1,200 sq ft suits one physician. Verify locally.">$<input type="number" id="e_lease" value="${p.lease_sqft}">/sq ft × <input type="number" id="e_sqft" value="1200"> sq ft</div>
         <div class="eqv" id="v_rent"></div></div>
       <div class="eqline"><div class="eqlab">− Staff</div>
         <div class="eqf"><span id="v_moacount">1</span> assistant(s) × $<input type="number" id="e_moa" value="${DATA.summary.econ_assumptions.moa_salary}">/yr<div class="caprow" id="v_staffnote"></div></div>
@@ -986,7 +1006,7 @@ function openDetail(p){
   const sl=findLayer(p.code);
   if(sl) showLabel(p,sl);
   hoodLayer.setStyle(styleHood);   // re-outline the selected neighbourhood
-  ['e_roster','e_visits','e_percap','e_cap','e_fee','e_ccm','e_lease','e_sqft','e_moa','e_equip','e_oh'].forEach(id=>{const el=$(id); if(el)el.oninput=calcEst;});
+  ['e_roster','e_visits','e_percap','e_cap','e_fee','e_ccm','e_anc','e_lease','e_sqft','e_moa','e_equip','e_oh'].forEach(id=>{const el=$(id); if(el)el.oninput=calcEst;});
   $('detailBody').querySelectorAll('.billtab .bt').forEach(b=>b.onclick=()=>{
     const eq=document.querySelector('.eq'); eq.classList.remove('ffs','ccm','fho'); eq.classList.add(b.dataset.bill); calcEst();
   });
@@ -997,7 +1017,7 @@ function openDetail(p){
 function calcEst(){
   const g=id=>{const el=$(id); return el?+el.value||0:0;};
   const roster=g('e_roster'), visits=g('e_visits'), percap=Math.max(1,g('e_percap')),
-    cap=g('e_cap'), fee=g('e_fee'), ccm=g('e_ccm'),
+    cap=g('e_cap'), fee=g('e_fee'), ccm=g('e_ccm'), anc=g('e_anc'),
     lease=g('e_lease'), sqft=g('e_sqft'), moa=g('e_moa'), equip=g('e_equip'), oh=g('e_oh');
   const eq=document.querySelector('.eq');
   const bill=eq&&eq.classList.contains('ccm')?'ccm':eq&&eq.classList.contains('fho')?'fho':'ffs';
@@ -1023,11 +1043,17 @@ function calcEst(){
     rev=totVis*fee+roster*ccm;
     revf=`${totVis.toLocaleString()} visits × ${f(fee)} + ${roster.toLocaleString()} enrolled × ${f(ccm)} top-up`;
   } else { rev=roster*cap; revf=`${roster.toLocaleString()} enrolled × ${f(cap)}/yr (capitation)`; }
+  // ---- ancillary capitation add-ons (access bonus, premiums, shadow FFS, 2024 +10%) ----
+  // only capitation models (CCM top-up / FHO) carry these; pure FFS does not
+  const capBase = bill==='fho' ? roster*cap : bill==='ccm' ? roster*ccm : 0;
+  const ancRev = Math.round(capBase*anc/100);
+  const totalRev = rev + ancRev;
+  if($('v_anc')) $('v_anc').textContent = ancRev ? '+'+f(ancRev) : '—';
   // ---- staff scales with visit volume ----
   const visPerMoa=4500, moaCount=Math.max(1, Math.ceil(totVis/visPerMoa));
   if($('v_staffnote')) $('v_staffnote').textContent=`1 assistant per ≈${visPerMoa.toLocaleString()} visits → ${moaCount}`;
-  const rent=lease*sqft, staff=moa*moaCount, overhead=Math.round(rev*oh/100), equipc=equip;
-  const net=rev-rent-staff-equipc-overhead;
+  const rent=lease*sqft, staff=moa*moaCount, overhead=Math.round(totalRev*oh/100), equipc=equip;
+  const net=totalRev-rent-staff-equipc-overhead;
   // ---- care-mix note ----
   const CI=careIntensity();
   if($('v_intensity')) $('v_intensity').innerHTML=`care mix: <b>${CI.labs.join(' + ')}</b> ≈ ${CI.v} visits/patient/yr · $${CI.fee}/visit. ${bill==='fho'?'Full capitation pays per enrolled patient, so visit frequency changes workload, not revenue.':bill==='ccm'?'Visits still drive revenue; the top-up adds a per-patient floor.':'Revenue scales with visits.'}`;
@@ -1039,7 +1065,7 @@ function calcEst(){
   $('v_oh').textContent='−'+f(overhead);
   $('v_moacount').textContent=moaCount;
   const net$=$('v_net'); net$.textContent=(net<0?'−':'')+f(net); net$.className='eqv big '+(net>=0?'pos':'neg');
-  const assoc=Math.round(rev*(DATA.summary.econ_assumptions.associate_split||0.7)), delta=net-assoc;
+  const assoc=Math.round(totalRev*(DATA.summary.econ_assumptions.associate_split||0.7)), delta=net-assoc;
   $('v_cmp').innerHTML=`This take-home <b>is</b> your pay (you don't draw a separate salary). vs a 70/30 associate job (${f(assoc)}): <b class="${delta>=0?'pos':'neg'}">${delta>=0?'+':'−'}${f(delta)}/yr</b> by owning it.`;
 }
 
