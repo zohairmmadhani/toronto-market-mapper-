@@ -172,6 +172,7 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
 .eqctx{margin-bottom:9px;padding:9px 10px;background:var(--panel);border:1px solid var(--line);border-radius:9px}
 .ctxr{font-size:11.5px;color:var(--muted);line-height:2.1}
 .ctxr b{color:var(--ink);font-weight:700}
+.ctxlab{color:var(--ink);font-weight:700;text-transform:uppercase;letter-spacing:.4px;font-size:10px;margin-right:2px}
 .intensity{margin-top:4px;font-size:11px;color:var(--muted);line-height:1.45}
 .intensity b{color:var(--ink);font-weight:600}
 .caprow{margin-top:4px;font-size:10.5px;color:var(--muted);line-height:1.4}
@@ -222,6 +223,9 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
 .sbul .dl.dlc{margin-left:auto;opacity:.45;align-self:center}
 .sbul .dl.dlc:hover{opacity:1}
 .sb-note{list-style:none;font-size:10px;color:var(--muted);font-style:italic;margin-top:4px;opacity:.85}
+.stiles-src{font-size:10px;color:var(--muted);line-height:1.5;margin-top:7px;padding-top:2px}
+.as-c{font-size:10px;color:var(--muted);white-space:nowrap}
+.assess1 .as-c.good{color:#2ea36a}.assess1 .as-c.bad{color:#e85a4f}
 .dlc{font-size:9.5px!important;padding:0 5px!important;color:var(--muted)}
 /* plain-language assessment */
 .assess{display:grid;gap:8px;margin:10px 0}
@@ -516,14 +520,17 @@ function buildRanks(){
 }
 function awardFit(p){return Math.round(((RANKF.award||{})[p.code]??0)*100);}
 function awardFacts(p){
-  const row=(v,label,detail)=>{const cls=v>=60?'good':v<=40?'bad':'';
-    return `<div class="affrow"><span class="affn ${cls}">${v}</span><span class="affl">${label} <span class="affp">pctl</span></span><span class="affd">${detail}</span></div>`;};
+  // reuse the below section's ×-norm, green/red badge so the award justification carries the same data representation
+  const badge=id=>{const v=DL[id]?DL[id].get(p):null;const c=cmpShort(id,v);if(!c.txt)return '';
+    const g=goodness(id,c.rel);return ` <span class="sn-c ${g>0?'good':g<0?'bad':''}">${c.txt}</span>`;};
+  const row=(v,label,id,detail)=>{const cls=v>=60?'good':v<=40?'bad':'';
+    return `<div class="affrow"><span class="affn ${cls}">${v}</span><span class="affl"><span class="affp">percentile</span> ${label}</span><span class="affd">${detail}${id?badge(id):''}</span></div>`;};
   const ag=Math.round(p.attachment_gap_score||0), un=Math.round(p.unmet_need_score||0), wn=Math.round(p.oht_winnability_score||0);
   const enrol=p.enrol_rate_pct!=null?Math.round(p.enrol_rate_pct):null;
   return `<div class="affacts">
-    ${row(ag,'attachment gap', enrol!=null?`${enrol}% enrolled → ${100-enrol}% un-rostered`:'enrolment rate')}
-    ${row(un,'unmet access', p.ed_rate!=null?`${p.ed_rate} ER visits / 1k`:'ER visits per capita')}
-    ${row(wn,'OHT winnability', p.oht_hospital_dominated?'hospital-dominated sub-region (friction)':'high sub-region need, few hospitals')}
+    ${row(ag,'attachment gap','unrostered', enrol!=null?`${enrol}% enrolled → ${100-enrol}% un-rostered`:'enrolment rate')}
+    ${row(un,'unmet access','ed_rate', p.ed_rate!=null?`${p.ed_rate} ER visits / 1k`:'ER visits per capita')}
+    ${row(wn,'OHT winnability',null, p.oht_hospital_dominated?'hospital-dominated sub-region (friction)':'high sub-region need, few hospitals')}
   </div>`;
 }
 function gapVal(p){return RAWGAP[p.code]??0;}
@@ -696,6 +703,7 @@ function cmpCity(id,v){const med=CITY[id];if(med==null||v==null||isNaN(v))return
 // compact comparison for inline prose (e.g. "1.6× city norm", "75% of norm")
 function cmpShort(id,v){const med=CITY[id];if(med==null||v==null||isNaN(v))return{txt:'',rel:0};
   if(med===0)return{txt:v>0?'none else city-wide':'',rel:v>0?1:0};
+  if(v===0)return{txt:'none',rel:-1};   // literally zero nearby — clearer than "0% of norm"
   const r=v/med;
   if(r>=1.12)return{txt:`${r>=10?Math.round(r):r.toFixed(1)}× city norm`,rel:1};
   if(r<=0.88)return{txt:`${Math.round(r*100)}% of norm`,rel:-1};
@@ -754,33 +762,64 @@ const SHORT={unrostered:'un-rostered',orphaned:'on 65+ doc',ed_rate:'ER rate',fu
  new_dwellings:'new homes',pop:'population',senior_pct:'seniors',youth_share:'age 20–39',newcomer_pct:'newcomers',
  repro_pop:'women 15–49',mover_rate_5yr:'movers',pct_pre1980:'pre-1980',fp_within_5km:'family practices',
  walkins_3km:'walk-ins',team_near:'teams',ltc_near:'LTC homes',sports_supply_near:'physio/sports'};
-function storyTiles(p){
+// full set of metrics the box represents (used to date-stamp the box, independent of what's de-duped away)
+const STORY_IDS=['unrostered','orphaned','ed_rate','pop','senior_pct','repro_pop','newcomer_pct','youth_share','ltc_near',
+ 'future_residents','new_dwellings','mover_rate_5yr','pct_pre1980','fp_within_5km','walkins_3km','team_near','sports_supply_near'];
+// compact nicknames + year-only vintages so the "data as of" line stays short
+function shortSrc(label){const L=(label||'').toLowerCase();
+  if(L.includes('enrol'))return 'enrolment';
+  if(L.includes('emergency')||L.includes('ed visits')||L.includes('ed '))return 'ER visits';
+  if(L.includes('census')||L.includes('profiles'))return 'Census';
+  if(L.includes('long-term')||L.includes('ltc'))return 'LTC homes';
+  if(L.includes('dwelling')||L.includes('permit'))return 'building permits';
+  if(L.includes('clinic')||L.includes('walk'))return 'clinic directory';
+  if(L.includes('health planning')||L.includes('geograph'))return 'health geographies';
+  return (label||'').split(/[,(]/)[0].trim();}
+function shortVint(v){if(!v)return '';const s=''+v;const ys=s.match(/\d{4}/g);
+  if(/present/i.test(s))return (ys?ys[0]:'')+'–present';
+  if(!ys)return s;
+  if(ys.length===1)return ys[0];
+  return ys[0]+'–'+ys[ys.length-1].slice(2);}
+// one italic "data as of …" line summarising the distinct sources + vintages behind the box
+function vintageLine(ids){
+  const seen=new Map();
+  ids.forEach(id=>{const s=srcOf(id); if(s&&s.label){const k=shortSrc(s.label); if(!seen.has(k))seen.set(k,shortVint(s.vintage));}});
+  if(!seen.size) return '';
+  const parts=[...seen].map(([l,v])=>`${l}${v?` ${v}`:''}`);
+  return `<div class="stiles-src"><em>Data as of — ${parts.join(' · ')}. Hover any ↓ for the exact source.</em></div>`;
+}
+function storyTiles(p,skip){
+  const sk=new Set(skip||[]);
   const V=id=>DL[id]?DL[id].get(p):null;
-  // one bullet = number + comparison badge + short label, with a download button; renders only if present
-  const bul=(id,label)=>{const v=V(id);if(v==null)return '';
+  // one bullet = number + comparison badge + short label, with a download button; skipped if deduped, named up top, or missing
+  const bul=(id,label)=>{if(sk.has(id))return '';const v=V(id);if(v==null)return '';
     const c=cmpShort(id,v),g=goodness(id,c.rel),cls=g>0?'good':g<0?'bad':'';
     return `<li class="sbul"><b class="sn ${cls}">${fmtVal(id,v)}</b>${c.txt?`<span class="sn-c ${cls}">${c.txt}</span>`:''}<span class="sb-l">${label}</span><button class="dl dlc" data-metric="${id}" title="Download &quot;${esc(META[id]&&META[id].lab||DL[id].lab)}&quot; for all 158 (CSV)">↓</button></li>`;};
   const notEnrol=(p.enrol_rate_pct!=null)?Math.round(100-p.enrol_rate_pct):null;
   const ret=p.est_retiring_practices!=null?Math.round(p.est_retiring_practices):null;
-  const tile=(lab,bullets,extra)=>`<div class="stile"><div class="stl">${lab}</div><ul class="sbuls">${bullets.join('')}${extra||''}</ul></div>`;
-  return `<div class="stiles">
-    ${tile('The gap you’d fill',[
+  // a tile renders only if it has at least one real bullet (an extra note alone doesn't keep it alive)
+  const tile=(lab,bullets,extra)=>{const body=bullets.join('');if(!body)return '';
+    return `<div class="stile"><div class="stl">${lab}</div><ul class="sbuls">${body}${extra||''}</ul></div>`;};
+  const tiles=[
+    tile('The gap you’d fill',[
       bul('unrostered',`no family doctor${notEnrol!=null?` · ${notEnrol}% un-enrolled`:''}`),
       bul('orphaned','on a doctor 65+'),
       ret!=null?`<li class="sbul"><b class="sn">${ret}</b><span class="sb-l">practice${ret===1?'':'s'} set to retire nearby</span></li>`:'',
-      bul('ed_rate','avoidable ER use')])}
-    ${tile('Who lives here',[
+      bul('ed_rate','avoidable ER use')]),
+    tile('Who lives here',[
       bul('pop','residents'), bul('senior_pct','seniors'),
       bul('repro_pop','women 15–49'), bul('newcomer_pct','newcomers'),
-      bul('youth_share','age 20–39'), bul('ltc_near','LTC homes nearby')])}
-    ${tile('Where it’s heading',[
+      bul('youth_share','age 20–39'), bul('ltc_near','LTC homes nearby')]),
+    tile('Where it’s heading',[
       bul('future_residents','incoming residents'), bul('new_dwellings','new homes permitted'),
-      bul('mover_rate_5yr','moved in <5 yrs'), bul('pct_pre1980','housing pre-1980')])}
-    ${tile('Your competition',[
+      bul('mover_rate_5yr','moved in <5 yrs'), bul('pct_pre1980','housing pre-1980')]),
+    tile('Your competition',[
       bul('fp_within_5km','family practices ≤5 km'), bul('walkins_3km','walk-ins ≤3 km'),
       bul('team_near','funded teams'), bul('sports_supply_near','physio / sports sites')],
-      `<li class="sb-note">toggle hospitals &amp; women’s-health clinics from the legend</li>`)}
-  </div>`;
+      `<li class="sb-note">toggle hospitals &amp; women’s-health clinics from the legend</li>`)
+  ].filter(Boolean);
+  if(!tiles.length) return '';
+  return `<div class="stiles">${tiles.join('')}</div>${vintageLine(STORY_IDS)}`;
 }
 
 // ---- Entry-model choices, explained ----
@@ -820,33 +859,38 @@ const above=(id,p)=>{const m=CITY[id],v=DL[id].get(p);return m!=null&&v!=null&&v
 const below=(id,p)=>{const m=CITY[id],v=DL[id].get(p);return m!=null&&v!=null&&v<=0.88*m;};
 function assess(p){
   const unr=unrostered(p), f=fmtK, pros=[],cons=[],risks=[];
-  if(above('unrostered',p)||unr>5000) pros.push(`About ${f(unr)} residents have no family doctor${p.enrol_rate_pct!=null?` (${Math.round(100-p.enrol_rate_pct)}% un-enrolled)`:''}.`);
-  if(p.est_orphaned_patients&&above('orphaned',p)) pros.push(`${f(p.est_orphaned_patients)} patients are on a doctor 65+ — a roster that may transfer.`);
-  if(above('future_residents',p)) pros.push(`${f(p.future_residents)} residents are arriving as permitted homes build out.`);
-  if(above('ed_rate',p)) pros.push(`Heavy ER use (${p.ed_rate}/1k) flags weak primary-care access.`);
+  // each item is {id, txt}: id is the primary metric (for a city-comparison badge + to de-dupe from the tiles below)
+  const add=(arr,id,txt)=>arr.push({id,txt});
+  if(above('unrostered',p)||unr>5000) add(pros,'unrostered',`About ${f(unr)} residents have no family doctor${p.enrol_rate_pct!=null?` (${Math.round(100-p.enrol_rate_pct)}% un-enrolled)`:''}.`);
+  if(p.est_orphaned_patients&&above('orphaned',p)) add(pros,'orphaned',`${f(p.est_orphaned_patients)} patients are on a doctor 65+ — a roster that may transfer.`);
+  if(above('future_residents',p)) add(pros,'future_residents',`${f(p.future_residents)} residents are arriving as permitted homes build out.`);
+  if(above('ed_rate',p)) add(pros,'ed_rate',`Heavy ER use (${p.ed_rate}/1k) flags weak primary-care access.`);
   whoActive().forEach(k=>{
-    if(k==='seniors'&&above('senior_pct',p)) pros.push(`A senior-heavy panel (${p.senior_pct}% aged 65+) pays more per patient.`);
-    if(k==='women'&&above('repro_pop',p)) pros.push(`${f(p.repro_pop)} women aged 15–49 for a women's-health focus.`);
-    if(k==='newcomers'&&above('newcomer_pct',p)) pros.push(`${p.newcomer_pct}% newcomers — often unattached and still growing.`);
-    if(k==='kids'&&above('youth_share',p)) pros.push(`Young-family texture (${p.youth_share}% aged 20–39).`);
-    if(k==='sports'&&(p.sports_sites_near||0)>0) pros.push(`${p.sports_sites_near} athletic sites to anchor a sports-medicine focus.`);
+    if(k==='seniors'&&above('senior_pct',p)) add(pros,'senior_pct',`A senior-heavy panel (${p.senior_pct}% aged 65+) pays more per patient.`);
+    if(k==='women'&&above('repro_pop',p)) add(pros,'repro_pop',`${f(p.repro_pop)} women aged 15–49 for a women's-health focus.`);
+    if(k==='newcomers'&&above('newcomer_pct',p)) add(pros,'newcomer_pct',`${p.newcomer_pct}% newcomers — often unattached and still growing.`);
+    if(k==='kids'&&above('youth_share',p)) add(pros,'youth_share',`Young-family texture (${p.youth_share}% aged 20–39).`);
+    if(k==='sports'&&(p.sports_sites_near||0)>0) add(pros,null,`${p.sports_sites_near} athletic sites to anchor a sports-medicine focus.`);
   });
-  if(!pros.length) pros.push('Underlying demand here sits around the city average.');
+  if(!pros.length) add(pros,null,'Underlying demand here sits around the city average.');
 
-  if(!p.cluster_feasible) cons.push('No 6-doctor Family Health Organization is assemblable nearby — you’d join an existing group or go solo.');
-  if(above('fp_within_5km',p)) cons.push(`${f(p.fp_within_5km)} family practices already within 5km — a crowded field.`);
-  if(/^Interprofessional/.test(p.recommended_model||'')) cons.push('A funded team here needs the Ontario Health Team’s competitive sign-off.');
-  if(p.oht_hospital_dominated) cons.push('The local Ontario Health Team is hospital-dominated, which can slow approvals.');
-  if(below('avg_capitation',p)) cons.push(`Lower revenue per patient ($${p.avg_capitation}/yr) on a younger panel.`);
-  if(!cons.length) cons.push('Few structural blockers stand out here.');
+  if(!p.cluster_feasible) add(cons,null,'No 6-doctor Family Health Organization is assemblable nearby — you’d join an existing group or go solo.');
+  if(above('fp_within_5km',p)) add(cons,'fp_within_5km',`${f(p.fp_within_5km)} family practices already within 5km — a crowded field.`);
+  if(/^Interprofessional/.test(p.recommended_model||'')) add(cons,null,'A funded team here needs the Ontario Health Team’s competitive sign-off.');
+  if(p.oht_hospital_dominated) add(cons,null,'The local Ontario Health Team is hospital-dominated, which can slow approvals.');
+  if(below('avg_capitation',p)) add(cons,'avg_capitation',`Lower revenue per patient ($${p.avg_capitation}/yr) on a younger panel.`);
+  if(!cons.length) add(cons,null,'Few structural blockers stand out here.');
 
-  if(above('walkins_3km',p)||p.walkin_risk_band==='high') risks.push(`${f(p.walkins_3km)} walk-in clinics within 3km can pull patients off your roster and dock the continuity bonus.`);
-  if(above('mover_rate_5yr',p)) risks.push(`High churn (${p.mover_rate_5yr}% moved in ≤5 yrs) means patients move away.`);
-  if(below('unrostered',p)&&below('future_residents',p)) risks.push('Modest demand — a panel may fill slowly.');
-  if(p.ed_rate!=null&&p.ed_trend!=null&&p.ed_trend<0) risks.push('ER use is already falling, so some access gap may be closing.');
-  if(!risks.length) risks.push('No major red flags in the data.');
+  if(above('walkins_3km',p)||p.walkin_risk_band==='high') add(risks,'walkins_3km',`${f(p.walkins_3km)} walk-in clinics within 3km can pull patients off your roster and dock the continuity bonus.`);
+  if(above('mover_rate_5yr',p)) add(risks,'mover_rate_5yr',`High churn (${p.mover_rate_5yr}% moved in ≤5 yrs) means patients move away.`);
+  if(below('unrostered',p)&&below('future_residents',p)) add(risks,null,'Modest demand — a panel may fill slowly.');
+  if(p.ed_rate!=null&&p.ed_trend!=null&&p.ed_trend<0) add(risks,null,'ER use is already falling, so some access gap may be closing.');
+  if(!risks.length) add(risks,null,'No major red flags in the data.');
 
-  return {pros:pros.slice(0,3),cons:cons.slice(0,3),risks:risks.slice(0,3)};
+  const P=pros.slice(0,3), C=cons.slice(0,3), R=risks.slice(0,3);
+  // only the stats actually shown up here get de-duped from the tiles below
+  const used=[...P,...C,...R].map(x=>x.id).filter(Boolean);
+  return {pros:P,cons:C,risks:R,used};
 }
 function verdict(fit){return fit>=70?'Strong opportunity':fit>=55?'Solid, with caveats':fit>=40?'Mixed':'Weak — likely well-served';}
 
@@ -905,6 +949,11 @@ function openDetail(p){
   const notEnrol=(p.enrol_rate_pct!=null)?Math.round(100-p.enrol_rate_pct):null;
   const needsSlip=/^Interprofessional/.test(p.recommended_model||'');
   const ASS=assess(p), ORD=statOrder();
+  // city-comparison badge for an assessment line (so the opportunity box carries the ×-norm context itself)
+  const asBadge=id=>{if(!id)return '';const v=DL[id]?DL[id].get(p):null;const c=cmpShort(id,v);
+    if(!c.txt)return '';const g=goodness(id,c.rel);return ` <span class="as-c ${g>0?'good':g<0?'bad':''}">${c.txt}</span>`;};
+  // tiles below drop any stat already shown above — in the opportunity bullets or the award-fit justification
+  const storyHTML=storyTiles(p,[...ASS.used,'unrostered','ed_rate']);
   $('detailBody').innerHTML=`
     <h2>${p.name}</h2>
     <div class="sub">${p.subregion}${p.oht_hospital_dominated?' · <span class="flagwarn">hospital-dominated Ontario Health Team</span>':''}</div>
@@ -921,56 +970,27 @@ function openDetail(p){
 
     <div class="assess1">
       <div class="ah">Overall opportunity</div>
-      <ul class="as-pos">${(ASS.pros.length?ASS.pros:['Modest on the headline signals — weigh the numbers below.']).map(x=>`<li>${x}</li>`).join('')}</ul>
-      ${(ASS.cons.length||ASS.risks.length)?`<div class="ah sub">Watch-outs</div><ul class="as-neg">${[...ASS.cons,...ASS.risks].map(x=>`<li>${x}</li>`).join('')}</ul>`:''}
+      <ul class="as-pos">${ASS.pros.map(x=>`<li>${x.txt}${asBadge(x.id)}</li>`).join('')}</ul>
+      ${(ASS.cons.length||ASS.risks.length)?`<div class="ah sub">Watch-outs</div><ul class="as-neg">${[...ASS.cons,...ASS.risks].map(x=>`<li>${x.txt}${asBadge(x.id)}</li>`).join('')}</ul>`:''}
       <div class="ah sub">Team-funding award-fit · <b class="awnum">${awardFit(p)}</b>/100</div>
       ${awardFacts(p)}
-      <div class="afnote">Each row is a <b>percentile</b> across the 158 areas, with the data point behind it. Attachment gap &amp; unmet access are the same demand signals driving the net-gap above; OHT winnability (how little the sub-region is hospital-dominated) is the extra funding-specific factor. Weighted 50 / 30 / 20 into the award-fit.</div>
+      <div class="afnote">Each row is a <b>percentile</b> rank across the 158 areas — <b>higher = stronger for you</b> (a bigger attachment gap, more unmet ER need, or an easier OHT funding win), so a low number like 32 means this area is comparatively well-served on that signal. The data point behind each sits on the right. Weighted 50 / 30 / 20 into the award-fit.</div>
     </div>
 
-    <div class="dsec">The numbers in context</div>
-    ${storyTiles(p)}
-
-    <div class="dsec">The pitch — one ask per party</div>
-    <div class="pitchbox">
-      <div class="psec">
-        <div class="pp">Landlord</div>
-        <ul class="pb">
-          <li>Problem: soft market, GTA office vacancy near record highs (~$${p.lease_sqft}/sq ft here).</li>
-          <li>Ask: ~${n(DATA.summary.econ_assumptions.clinic_sqft)} sq ft, long lease, fit-out allowance.</li>
-          <li>Offer: a 10–15-yr anchor on public rent; foot traffic for a pharmacy/lab.</li>
-        </ul>
-      </div>
-      <div class="psec">
-        <div class="pp">Retiring doctor</div>
-        <ul class="pb">
-          <li>≈${p.est_retiring_practices!=null?Math.round(p.est_retiring_practices):'—'} practices with a 65+ lead nearby — take the roster, keep patients attached.</li>
-          <li>Goodwill cost ≈ <b>$${n(Math.round(((es&&es.roster)||1250)*20))}</b> <span class="pnote">(~$20/chart; family-practice goodwill is modest — often $10–40/chart, sometimes nominal)</span>.</li>
-        </ul>
-      </div>
-      <div class="psec">
-        <div class="pp">Ontario Health Team<span class="pnote"> — the accountable provincial body</span></div>
-        <ul class="pb">
-          <li>Problem: ~${n(unr)} unattached${p.ed_rate!=null?`; ER ${p.ed_rate}/1k`:''} — on their scorecard.</li>
-          <li>Ask: endorsement to add capacity${needsSlip?' + team-funding sponsorship':''}.</li>
-          <li>Offer: fewer unattached, less ER load — their mandate.</li>
-          <li class="pgov">Why they care: attachment + cost — ER overflow is their expensive failure mode.</li>
-        </ul>
-      </div>
-    </div>
+    ${storyHTML?`<div class="dsec">The numbers in context</div>${storyHTML}`:''}
 
     <div class="dsec">The money — one physician's practice (editable)</div>
     <div class="eq ${defBill}">
       <div class="billtab">
-        <button type="button" class="bt" data-bill="ffs">Fee-for-service</button>
-        <button type="button" class="bt" data-bill="ccm">CCM · capitation-lite</button>
-        <button type="button" class="bt" data-bill="fho">FHO/FHN · full capitation</button>
+        <button type="button" class="bt" data-bill="ffs" title="Fee-for-service — bill OHIP per visit">Fee-for-service</button>
+        <button type="button" class="bt" data-bill="ccm" title="Comprehensive Care Model — fee-for-service plus a per-patient enrolment top-up">CCM · capitation-lite</button>
+        <button type="button" class="bt" data-bill="fho" title="Family Health Organization / Family Health Network — full capitation, paid per enrolled patient">FHO/FHN · full capitation</button>
       </div>
       <div class="billnote" id="v_billnote"></div>
       <div class="eqctx">
         <div class="ctxr"><input type="number" id="e_roster" value="${es.roster}"> patients × <input type="number" id="e_visits" value="${CI.v}" step="0.1"> visits/yr = <b id="v_totvis">—</b> visits/yr</div>
-        <div class="ctxr">one full-time doctor handles ≈<input type="number" id="e_percap" value="4200">/yr → clinic load <b id="v_load">—</b><span id="v_loadflag"></span></div>
-        <div class="ctxr">rates: FFS $<input type="number" id="e_fee" value="${CI.fee}">/visit · CCM top-up $<input type="number" id="e_ccm" value="70">/enrolled/yr · FHO $<input type="number" id="e_cap" value="${p.avg_capitation}">/patient/yr</div>
+        <div class="ctxr">a full-time doctor can see ≈<input type="number" id="e_percap" value="4200"> visits/yr → this roster books <b id="v_load">—</b> of that capacity<span id="v_loadflag"></span></div>
+        <div class="ctxr"><span class="ctxlab">Rates</span> FFS $<input type="number" id="e_fee" value="${CI.fee}">/visit · CCM top-up $<input type="number" id="e_ccm" value="70">/enrolled/yr · FHO $<input type="number" id="e_cap" value="${p.avg_capitation}">/patient/yr</div>
         <div class="ctxr bcap2">capitation add-ons <input type="number" id="e_anc" value="35">% <span class="eqh">(access bonus, preventive & chronic-care premiums, shadow FFS, 2024 +10%)</span></div>
         <div class="ctxr intensity" id="v_intensity"></div>
       </div>
@@ -1032,9 +1052,9 @@ function calcEst(){
   if($('v_loadflag')) $('v_loadflag').innerHTML=over?` <span class="caphot">— too big for one doctor; trim the roster</span>`:'';
   // ---- the three real entry doors ----
   const NOTES={
-    ffs:'No entry gate — open any time. Pure fee-for-service: you bill OHIP per visit, with no capitation floor.',
-    ccm:'The easy door. Most family docs qualify: you stay fee-for-service and add a modest per-patient top-up for formally enrolling and managing your roster.',
-    fho:'The hard door. Full capitation runs on managed entry — you need a 6-physician group + Ministry-approved “seats”, and seats open only where need is unmet. Check the award-fit score and hospital-dominated flag above for whether seats are winnable here.'
+    ffs:'FFS = fee-for-service. No entry gate — open any time. You bill OHIP per visit, with no capitation floor.',
+    ccm:'CCM = Comprehensive Care Model (“capitation-lite”). The easy door: most family docs qualify. You stay fee-for-service and add a modest per-patient top-up for formally enrolling and managing your roster.',
+    fho:'FHO / FHN = Family Health Organization / Family Health Network — full capitation. The hard door: managed entry needs a 6-physician group + Ministry-approved “seats”, which open only where need is unmet. Check the award-fit score and hospital-dominated flag above for whether seats are winnable here.'
   };
   if($('v_billnote')) $('v_billnote').textContent=NOTES[bill];
   // ---- revenue by billing model ----
