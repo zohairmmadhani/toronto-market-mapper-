@@ -961,6 +961,12 @@ function renderTargets(){
   });
 }
 
+// ---- remember the map view + legend spot across reloads (per browser) ----
+function saveMapView(){try{const c=map.getCenter();localStorage.setItem('mx_view',JSON.stringify({lat:c.lat,lng:c.lng,zoom:map.getZoom()}));}catch(_){}}
+function loadMapView(){try{const s=JSON.parse(localStorage.getItem('mx_view'));if(s&&isFinite(s.lat)&&isFinite(s.lng)&&isFinite(s.zoom))return s;}catch(_){}return null;}
+function saveLegendPos(el){try{localStorage.setItem('mx_leg',JSON.stringify({left:parseFloat(el.style.left),top:parseFloat(el.style.top)}));}catch(_){}}
+function loadLegendPos(){try{const s=JSON.parse(localStorage.getItem('mx_leg'));if(s&&isFinite(s.left)&&isFinite(s.top))return s;}catch(_){}return null;}
+
 async function init(){
   const [summary,hoods,subs,facilities]=await Promise.all([
     loadJSON('summary.json'),loadJSON('neighbourhoods.geojson'),
@@ -1000,7 +1006,10 @@ async function init(){
     cb.addEventListener('change',()=>{ if(cb.checked) LAYERS[key].addTo(map); else map.removeLayer(LAYERS[key]); });
   });
   const rw=(document.getElementById('rail')||{}).offsetWidth||360;
-  map.fitBounds(hoodLayer.getBounds(),{paddingTopLeft:[rw+20,24],paddingBottomRight:[24,24]});
+  const savedV=loadMapView();
+  if(savedV) map.setView([savedV.lat,savedV.lng],savedV.zoom);
+  else map.fitBounds(hoodLayer.getBounds(),{paddingTopLeft:[rw+20,24],paddingBottomRight:[24,24]});
+  map.on('moveend',saveMapView);   // keep the last view so a reload returns here
   renderDesigner();
   renderModels();
   renderTargets();
@@ -1018,6 +1027,11 @@ async function init(){
 function dragLegend(){
   const el=document.querySelector('.legend'); if(!el)return;
   if(window.L&&L.DomEvent){L.DomEvent.disableClickPropagation(el);L.DomEvent.disableScrollPropagation(el);}
+  // restore a saved spot (clamped so it can't land off-screen)
+  const sp=loadLegendPos();
+  if(sp){const pr=el.parentElement.getBoundingClientRect(),w=el.offsetWidth,h=el.offsetHeight;
+    const L=Math.max(0,Math.min(sp.left,pr.width-w)),T=Math.max(0,Math.min(sp.top,pr.height-h));
+    el.style.left=L+'px';el.style.top=T+'px';el.style.right='auto';el.style.bottom='auto';el.style.transform='none';}
   let sx,sy,ox,oy,on=false;
   el.addEventListener('pointerdown',e=>{
     if(e.target.closest('.legkeys')) return;   // let the layer toggles receive the click
@@ -1029,7 +1043,7 @@ function dragLegend(){
   });
   el.addEventListener('pointermove',e=>{ if(!on)return;
     el.style.left=(ox+e.clientX-sx)+'px'; el.style.top=(oy+e.clientY-sy)+'px'; e.stopPropagation(); });
-  const end=()=>{on=false; el.classList.remove('dragging');};
+  const end=()=>{if(on)saveLegendPos(el); on=false; el.classList.remove('dragging');};
   el.addEventListener('pointerup',end); el.addEventListener('pointercancel',end);
 }
 
