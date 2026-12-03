@@ -172,6 +172,8 @@ select,input[type=number]{font-family:inherit;background:var(--panel);color:var(
 .eq .r-fee,.eq .r-ccm,.eq .r-cap{display:none}
 .eq.ffs .r-fee,.eq.ccm .r-fee,.eq.ccm .r-ccm,.eq.fho .r-cap{display:inline}
 .billnote{margin:0 0 9px;font-size:11px;color:var(--muted);line-height:1.4;padding:7px 9px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.eqseed{margin:-4px 0 8px;font-size:10.5px;font-style:italic;color:var(--muted);line-height:1.4}
+.eqseed b{color:var(--ink);font-weight:600;font-style:normal}
 .eqctx{margin-bottom:9px;padding:9px 10px;background:var(--panel);border:1px solid var(--line);border-radius:9px}
 .ctxr{font-size:11.5px;color:var(--muted);line-height:2.1}
 .ctxr b{color:var(--ink);font-weight:700}
@@ -1001,10 +1003,11 @@ function openDetail(p){
         <button type="button" class="bt" data-bill="fho" title="Family Health Organization / Family Health Network — full capitation, paid per enrolled patient">FHO/FHN · full capitation</button>
       </div>
       <div class="billnote" id="v_billnote"></div>
+      <div class="eqseed" id="v_seed"></div>
       <div class="eqctx">
         <div class="ctxr"><input type="number" id="e_roster" value="${es.roster}"> patients/doctor × <input type="number" id="e_visits" value="${CI.v}" step="0.1"> visits/yr = <b id="v_totvis">—</b> visits/doctor</div>
         <div class="ctxr"><input type="number" id="e_docs" value="1" min="1"> doctor(s) in the practice → <b id="v_clinvis">—</b> clinic visits/yr · each books <b id="v_load">—</b> of the ≈<input type="number" id="e_percap" value="4200">/yr one-doctor capacity<span id="v_loadflag"></span></div>
-        <div class="ctxr"><span class="ctxlab">Rates</span> <span class="r-fee">FFS $<input type="number" id="e_fee" value="${CI.fee}">/visit</span><span class="r-ccm"> · CCM top-up $<input type="number" id="e_ccm" value="70">/enrolled/yr</span><span class="r-cap"> · FHO capitation $<input type="number" id="e_cap" value="${p.avg_capitation}">/patient/yr</span></div>
+        <div class="ctxr"><span class="ctxlab">Rates</span> <span class="r-fee">FFS $<input type="number" id="e_fee" value="${CI.fee}">/visit</span><span class="r-ccm"> · CCM top-up $<input type="number" id="e_ccm" value="70">/enrolled/yr</span><span class="r-cap">FHO capitation $<input type="number" id="e_cap" value="${p.avg_capitation}">/patient/yr</span></div>
         <div class="ctxr bcap2">capitation add-ons <input type="number" id="e_anc" value="35">% <span class="eqh">(access bonus, preventive & chronic-care premiums, shadow FFS, 2024 +10%)</span></div>
         <div class="ctxr intensity" id="v_intensity"></div>
       </div>
@@ -1042,12 +1045,59 @@ function openDetail(p){
   hoodLayer.setStyle(styleHood);   // re-outline the selected neighbourhood
   ['e_roster','e_visits','e_percap','e_docs','e_cap','e_fee','e_ccm','e_anc','e_lease','e_sqft','e_moa','e_equip','e_oh'].forEach(id=>{const el=$(id); if(el)el.oninput=calcEst;});
   $('detailBody').querySelectorAll('.billtab .bt').forEach(b=>b.onclick=()=>{
-    const eq=document.querySelector('.eq'); eq.classList.remove('ffs','ccm','fho'); eq.classList.add(b.dataset.bill); calcEst();
+    const eq=document.querySelector('.eq'); eq.classList.remove('ffs','ccm','fho'); eq.classList.add(b.dataset.bill);
+    applyEconDefaults(p, b.dataset.bill);   // re-seed the steady-state figures for the newly-picked model
+    calcEst();
   });
+  applyEconDefaults(p, defBill);   // seed the steady-state figures for this geo + the opening model
   calcEst();
   $('zoomHood').onclick=()=>{const l=findLayer(p.code); if(l){map.fitBounds(l.getBounds(),{maxZoom:14,padding:[40,40]});}};
 }
 
+// ---- steady-state unit-economics assumptions, specific to BOTH the billing model and the geography ----
+// Returns the figures a mature practice of that model would run in this neighbourhood; the user can still edit any.
+function econDefaults(p, bill){
+  const es=p.econ_sample||{};
+  const CI=careIntensity();
+  const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
+  // --- geo signals (relative to the city) ---
+  const seniorAdj = (CITY['senior_pct']&&p.senior_pct!=null) ? clamp(p.senior_pct/CITY['senior_pct'],0.9,1.2) : 1;  // older area → visit-heavier
+  const demandAdj = (CITY['unrostered']&&unrostered(p)) ? clamp(unrostered(p)/CITY['unrostered'],0.85,1.2) : 1;      // deeper un-rostered pool → bigger fillable panel
+  // --- model behaviour ---
+  // panel: full capitation rewards a larger rostered panel; a looser FFS list sits a little smaller
+  const rosterF = bill==='fho'?1.1 : bill==='ccm'?1.0 : 0.9;
+  // visit frequency: FFS fee-incentive runs hotter; capitation runs leaner for the same pay
+  const visF    = bill==='fho'?0.9 : bill==='ccm'?1.0 : 1.15;
+  // overhead: FFS carries more per-claim billing admin than capitation
+  const oh      = bill==='fho'?7 : bill==='ccm'?9 : 10;
+  const baseRoster = Math.round((es.roster||1250)*demandAdj);
+  const visits = Math.max(1, Math.round(CI.v*visF*seniorAdj*10)/10);
+  // a steady-state panel can't exceed what one doctor can see at that visit rate (keeps load ≤ ~100%);
+  // higher-frequency FFS therefore holds a smaller panel, leaner capitation a larger one
+  const capRoster = Math.floor(4200/visits/10)*10;
+  return {
+    e_roster: Math.min(Math.round(baseRoster*rosterF/10)*10, capRoster),
+    e_visits: visits,
+    e_percap: 4200,
+    e_fee: CI.fee,
+    e_ccm: 70,
+    e_cap: Math.round(p.avg_capitation||160),
+    // FHO ancillary richer where capitation (age-weighted) is higher — more premium-eligible chronic care
+    e_anc: bill==='fho' ? Math.round(clamp(28 + ((p.avg_capitation||160)-150)/5, 24, 42)) : 35,
+    e_lease: Math.round(p.lease_sqft||52),
+    e_sqft: 1200,
+    e_moa: (DATA.summary.econ_assumptions.moa_salary||52000),
+    e_equip: 18000,
+    e_oh: oh
+  };
+}
+// write the steady-state figures into the inputs (used on open and whenever the model tab changes)
+function applyEconDefaults(p, bill){
+  const d=econDefaults(p, bill);
+  for(const id in d){const el=$(id); if(el) el.value=d[id];}
+  const label={ffs:'fee-for-service',ccm:'CCM',fho:'FHO/FHN capitation'}[bill]||bill;
+  if($('v_seed')) $('v_seed').innerHTML=`Seeded to a steady-state <b>${label}</b> practice in <b>${p.name}</b> — edit any figure to test your own.`;
+}
 function calcEst(){
   const g=id=>{const el=$(id); return el?+el.value||0:0;};
   const roster=g('e_roster'), visits=g('e_visits'), percap=Math.max(1,g('e_percap')),
