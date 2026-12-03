@@ -335,8 +335,7 @@ header,.rail,.detail,.card,.mapctl{backdrop-filter:blur(16px) saturate(1.2);-web
       </div>
 
       <div class="card">
-        <h3>Biggest opportunities for your design</h3>
-        <div class="note" style="margin:0 0 6px">Ranked by fit — a percentile position (0–100), not an absolute score. The raw score is the <b>gap</b> index on each row. Click for the full profile.</div>
+        <h3>Biggest opportunities · ranked by fit percentile</h3>
         <ul class="targetlist" id="targets"></ul>
       </div>
     </aside>
@@ -954,7 +953,7 @@ function renderTargets(){
     return `<li data-code="${p.code}" class="${sel?'tgsel':''}">
       <div class="tgrow1"><span class="tgrank">${i+1}</span><span class="tgname">${p.name}</span><span class="tgfit num">${fit}</span></div>
       <div class="tgsub">${bits.join(' · ')}</div></li>`;}).join('');
-  $('targets').innerHTML=`<li class="tghdr"><span>neighbourhood · the numbers behind it</span><span>score</span></li>`+t;
+  $('targets').innerHTML=`<li class="tghdr"><span>neighbourhood · the numbers behind it</span><span>percentile</span></li>`+t;
   $('targets').querySelectorAll('li[data-code]').forEach(li=>li.onclick=()=>{
     const l=findLayer(li.dataset.code);
     if(l){ openDetail(l.feature.properties); map.fitBounds(l.getBounds(),{maxZoom:14,padding:[40,40]}); }  // click = jump there
