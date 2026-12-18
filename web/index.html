@@ -382,9 +382,11 @@ header,.rail,.detail,.card,.mapctl{backdrop-filter:blur(16px) saturate(1.2);-web
 
 /* ===================================================================
    Chat window ("Ask the data")
-   The standing right-hand panel. An open neighbourhood sits to its left
-   when the window is wide enough (body.chat-side); otherwise the two
-   overlap and whichever was used last is on top.
+   The standing right-hand panel. On a computer an open neighbourhood
+   sits on the LEFT, as an extension of the left panel, which folds to
+   a ribbon while a picked neighbourhood is open. On small screens the
+   neighbourhood stays a right-hand drawer and may overlap the chat
+   (body.chat-over); whichever was used last is on top.
 =================================================================== */
 #chatPanel{--panel-solid:var(--bg);--border:var(--line);--chip:var(--panel2);--ink-soft:var(--muted);--ink-faint:var(--muted);
   --accent-2:var(--accent-ink);--bad:var(--crit);
@@ -395,11 +397,18 @@ header,.rail,.detail,.card,.mapctl{backdrop-filter:blur(16px) saturate(1.2);-web
 html,body{overflow-x:hidden}
 body{position:relative}
 #chatPanel.max{width:min(1040px,100vw) !important}
-.detail{right:var(--chatw,0px)}
-body.chat-side .detail{z-index:1480;max-width:var(--detailmax,92vw)}
+@media(min-width:861px){
+  .detail{left:var(--railcur,360px);right:auto;top:var(--hdrh,64px);height:calc(100% - var(--hdrh,64px));z-index:1090;max-width:var(--detailmax,92vw);
+    border-left:none;border-right:1px solid var(--line);box-shadow:8px 0 36px rgba(0,0,0,.45);
+    transform:translateX(calc(-100% - var(--railcur,360px) - 40px));transition:transform .28s cubic-bezier(.4,0,.2,1),left .2s}
+  .detail.open{transform:none}
+  #detailResize{left:auto;right:0;transform:translateX(5px)}
+  .leaflet-top.leaflet-left{left:var(--mapleft,var(--railw,360px))}
+  body.hood-open .hamb{display:inline-flex}
+}
 body.chat-over.chat-front #chatPanel{z-index:1510}
-/* With a neighbourhood and the chat both open on a smaller screen, the left panel folds
-   to a ribbon so the map keeps some room; click the ribbon to bring it back. */
+/* While a picked neighbourhood is open the left panel folds to a ribbon and the
+   neighbourhood takes its place; click the ribbon to bring the left panel back. */
 #railMini{display:none}
 body.rail-mini .rail{width:46px;padding:0;overflow:hidden}
 body.rail-mini .rail > .card{display:none}
@@ -409,8 +418,6 @@ body.rail-mini #railMini:hover{color:var(--ink);background:var(--panel2)}
 #railMini .rm-ic{font-size:16px;line-height:1}
 #railMini .rm-t{writing-mode:vertical-rl;font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:.9px;text-transform:uppercase;white-space:nowrap}
 body.rail-mini #railResize{display:none}
-body.rail-mini .leaflet-top.leaflet-left{left:46px}
-@media(min-width:861px){ body.chat-side .hamb,body.chat-over .hamb{display:inline-flex} }
 .legend{left:var(--mapmid,50%)}
 #chatPanel.max{z-index:1510}
 .chat-msg.user.flash{animation:chatFlash 1.1s ease-out}
@@ -1208,8 +1215,8 @@ function openDetail(p){
     </div>
 
     <div class="btnrow detailfoot">
-      <button class="btn ghost" id="zoomHood">Zoom to area</button>
-      <button class="btn ghost askbtn" id="nearbyHood" title="Named teams, hospitals and clinics around this neighbourhood, as a table in the chat">What&rsquo;s nearby</button>
+      <button class="btn ghost" id="zoomHood">Zoom to this area on the map</button>
+      <button class="btn ghost askbtn" id="nearbyHood" title="Named teams, hospitals and clinics around this neighbourhood, as a table in the chat">Nearby</button>
       <button class="btn ghost askbtn" id="askHood" title="Ask questions about this neighbourhood in plain English">&#10022; Ask</button>
     </div>
   `;
@@ -1354,10 +1361,9 @@ function calcEst(){
 function fitVisible(bounds,maxZoom){
   if(typeof chatDock==='function'){ try{ chatDock(); }catch(_){} }
   const W=window.innerWidth, desk=W>860, r=$('rail'), d=$('detail'), c=$('chatPanel');
-  const left=desk&&r?r.offsetWidth:0;
   const dw=desk&&d.classList.contains('open')?d.offsetWidth:0, cw=desk&&c&&c.classList.contains('open')?c.offsetWidth:0;
-  let right=document.body.classList.contains('chat-side')?dw+cw:Math.max(dw,cw);
-  if(W-left-right<160) right=0;   // no usable strip: fit to the whole map instead
+  let left=desk&&r?(document.body.classList.contains('rail-mini')?46:r.offsetWidth)+dw:0, right=cw;
+  if(W-left-right<160){ left=desk&&r?46:0; right=0; }   // no usable strip: fit to the whole map instead
   const o={paddingTopLeft:[left+30,40],paddingBottomRight:[right+30,40]}; if(maxZoom) o.maxZoom=maxZoom;
   map.fitBounds(bounds,o);
 }
@@ -1392,7 +1398,7 @@ function renderTargets(){
   $('targets').innerHTML=hdr+rows.slice(0,5).join('')+more;
   $('targets').querySelectorAll('li[data-code]').forEach(li=>li.onclick=()=>{
     const l=findLayer(li.dataset.code);
-    if(l){ openDetail(l.feature.properties); fitVisible(l.getBounds(),14); }  // click = jump there
+    if(l){ hoodPick(); openDetail(l.feature.properties); fitVisible(l.getBounds(),14); }  // click = jump there
   });
 }
 
@@ -1418,7 +1424,7 @@ async function init(){
   hoodLayer=L.geoJSON(hoods,{style:styleHood,onEachFeature:(f,l)=>{
     const p=f.properties;
     l.bindTooltip(()=>`<b>${p.name}</b><br>fit ${optScore(p)} · ${fmtK(unrostered(p))} un-rostered`,{sticky:true});
-    l.on('click',()=>openDetail(p));
+    l.on('click',()=>{ hoodPick(); openDetail(p); });
     l.on('mouseover',()=>l.setStyle({weight:2.4}));
     l.on('mouseout',()=>hoodLayer.resetStyle(l));
   }}).addTo(map);
@@ -1487,6 +1493,7 @@ function dragLegend(){
 // chrome
 $('detailX').onclick=()=>{
   $('detail').classList.remove('open');
+  railFold=null;   // the left panel comes back; the next picked neighbourhood folds it again
   selected=null;
   if(nameLabel){map.removeLayer(nameLabel);nameLabel=null;}
   if(hoodLayer) hoodLayer.setStyle(styleHood);
@@ -1512,9 +1519,8 @@ makeResizer($('railResize'), x=>{
   const left=document.querySelector('.main').getBoundingClientRect().left;
   document.documentElement.style.setProperty('--railw', clampPx(x-left,260,640)+'px');
 });
-makeResizer($('detailResize'), x=>{
-  const cw=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--chatw'))||0;   // the chat sits to the right of this panel
-  document.documentElement.style.setProperty('--detailw', clampPx(window.innerWidth-cw-x,340,Math.round(window.innerWidth*0.92))+'px');
+makeResizer($('detailResize'), x=>{   // the handle is on the panel's right edge; the panel starts where the left panel ends
+  document.documentElement.style.setProperty('--detailw', clampPx(x-$('detail').getBoundingClientRect().left,340,Math.round(window.innerWidth*0.92))+'px');
 });
 
 /* ===================================================================
@@ -2290,7 +2296,7 @@ function chatAskAbout(){ chatOpen(); chatFront(true); chatPaintCtx(); const t=do
 function chatOpenHood(code){
   const l=findLayer(code); if(!l) return;
   if(chatPhone()) chatClose(); else chatFront(false);
-  openDetail(l.feature.properties); fitVisible(l.getBounds(),14);
+  hoodPick(); openDetail(l.feature.properties); fitVisible(l.getBounds(),14);
 }
 function chatWelcome(){
   chatLogEl().innerHTML="";
@@ -2442,27 +2448,31 @@ function chatOpen(quiet){
   if(!chatConv){ const cur=LS.get("chatCur",""); if(!(cur && chatLoadConv(cur))){ chatNewConv(); chatWelcome(); chatPaintTitle(); } }
   if(!quiet && !chatPhone()) document.getElementById("chatInput").focus();
 }
-// Lays the panels out: the chat on the right, an open neighbourhood to its left. If
-// the window is too narrow for both beside the list and a strip of map, the
-// neighbourhood panel and the chat overlap instead (body.chat-over).
+// Lays the panels out. On a computer: left panel (or its ribbon), then an open
+// neighbourhood beside it, the map, and the chat on the right. On a small screen the
+// neighbourhood is a right-hand drawer and may overlap the chat (body.chat-over).
 const CHAT_STRIP=300, CHAT_STRIP_MIN=80, CHAT_DETAIL_MIN=340, CHAT_RAIL_MINI=46;
-let railFold=null;   // null = fold the left panel when space is short; true / false = the person's own choice
+let railFold=null;   // true = folded because a neighbourhood was picked; false = the person unfolded it; null = fold only when space is short
+function hoodPick(){ if(railFold!==false) railFold=true; }
 function chatDock(){
   const p=document.getElementById("chatPanel"), d=document.getElementById("detail"), B=document.body.classList, R=document.documentElement.style;
   const W=window.innerWidth, desk=W>860, max=p.classList.contains("max");
-  const open=p.classList.contains("open") && !chatPhone(), cw=open?p.offsetWidth:0, dOpen=d.classList.contains("open");
+  const open=p.classList.contains("open") && !chatPhone(), cw=open&&!max?p.offsetWidth:0, dOpen=d.classList.contains("open");
   const railFull=desk?(parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--railw"))||360):0;
-  const mini=desk && open && !max && dOpen && (railFold===true || (railFold==null && W-railFull-cw-CHAT_STRIP<400));
-  B.toggle("rail-mini",mini);
+  const dWant=parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--detailw"))||430;
+  const mini=desk && dOpen && (railFold===true || (railFold==null && W-railFull-dWant-cw<CHAT_STRIP)
+    || W-railFull-cw-CHAT_STRIP_MIN<CHAT_DETAIL_MIN);   // (last case: no room for both panels beside the chat, whatever was chosen)
+  B.toggle("rail-mini",mini); B.toggle("hood-open",desk && dOpen);
   const rw=desk?(mini?CHAT_RAIL_MINI:railFull):0;
-  const side=open && !max && desk && W-rw-cw-CHAT_STRIP_MIN>=CHAT_DETAIL_MIN;
-  B.toggle("chat-side",side); B.toggle("chat-over",open && !side);
-  R.setProperty("--chatw",side?cw+"px":"0px");
-  R.setProperty("--detailmax",side?Math.max(CHAT_DETAIL_MIN,W-rw-cw-CHAT_STRIP)+"px":"92vw");
+  B.toggle("chat-side",open && desk && !max); B.toggle("chat-over",open && (!desk || max));
+  R.setProperty("--railcur",rw+"px");
+  const hd=document.querySelector("header"); if(hd) R.setProperty("--hdrh",hd.offsetHeight+"px");   // on the left the panel starts below the top bar
+  R.setProperty("--detailmax",desk?Math.max(CHAT_DETAIL_MIN,W-rw-cw-CHAT_STRIP_MIN)+"px":"92vw");
+  const dw=desk&&dOpen?Math.min(d.offsetWidth,Math.max(CHAT_DETAIL_MIN,W-rw-cw-CHAT_STRIP_MIN)):0, left=rw+dw, strip=W-left-cw;
+  if(desk) R.setProperty("--mapleft",left+"px"); else R.removeProperty("--mapleft");
   // the legend's default spot is the middle of the strip of map left uncovered
-  const dw=desk&&dOpen?d.offsetWidth:0, right=side?dw+cw:Math.max(dw,desk?cw:0), strip=W-rw-right;
   // (in a narrow strip it moves right a little to clear the map's zoom buttons)
-  if(desk && (rw||right) && strip>=250) R.setProperty("--mapmid",Math.min(Math.max(rw+strip/2,rw+180),W-right-124)+"px"); else R.removeProperty("--mapmid");
+  if(desk && strip>=250) R.setProperty("--mapmid",Math.min(Math.max(left+strip/2,left+180),W-cw-124)+"px"); else R.removeProperty("--mapmid");
 }
 function chatClose(){ document.getElementById("chatPanel").classList.remove("open"); LS.set("chatOpen",false); chatDock(); }
 function chatReset(){
@@ -2609,7 +2619,20 @@ function initChatResize(){
   });
 }
 
+// Panel layout wiring; runs even where the chat itself is left out.
+function initDock(){
+  const $=id=>document.getElementById(id);
+  new MutationObserver(chatDock).observe($("detail"),{attributes:true,attributeFilter:["class"]});
+  window.addEventListener("resize",chatDock);
+  if(window.ResizeObserver){ const ro=new ResizeObserver(chatDock); ro.observe($("rail")); ro.observe($("detail")); }
+  // The ribbon brings the left panel back; on a computer the menu button folds or unfolds it.
+  // (where there is no room for both, it closes the neighbourhood instead)
+  $("railMini").onclick=()=>{ railFold=false; chatDock(); if(document.body.classList.contains("rail-mini")) $("detailX").click(); };
+  $("hamb").onclick=()=>{ if(window.innerWidth>860){ railFold=!document.body.classList.contains("rail-mini"); chatDock(); } else $("rail").classList.toggle("open"); };
+  chatDock();
+}
 function initChat(){
+  initDock();
   // The relay only answers the published site, so the chat is left out of a copy
   // opened straight from a file.
   if(location.protocol==="file:"){ document.body.classList.add("no-chat"); return; }
@@ -2624,10 +2647,6 @@ function initChat(){
   $("detail").addEventListener("pointerdown",()=>chatFront(false),true);
   $("chatPanel").addEventListener("pointerdown",()=>chatFront(true),true);
   window.addEventListener("resize",()=>{ chatApplySize(); chatDock(); });
-  if(window.ResizeObserver) new ResizeObserver(chatDock).observe($("rail"));
-  // The ribbon brings the left panel back; on a computer the menu button folds or unfolds it.
-  $("railMini").onclick=()=>{ railFold=false; chatDock(); };
-  $("hamb").onclick=()=>{ if(window.innerWidth>860){ railFold=!document.body.classList.contains("rail-mini"); chatDock(); } else $("rail").classList.toggle("open"); };
   $("chatNew").onclick=chatReset;
   // Text size for the chat only, remembered on this device.
   const TXT=[0.85,0.92,1,1.1,1.2,1.32,1.45]; let txt=TXT.indexOf(+LS.get("chatTxt",1)); if(txt<0) txt=2;
