@@ -380,6 +380,38 @@ header,.rail,.detail,.card,.mapctl{backdrop-filter:blur(16px) saturate(1.2);-web
 .leaflet-control-attribution a{color:var(--accent-ink)!important}
 @media(max-width:860px){ .rail{width:320px;max-width:88vw} .leaflet-top.leaflet-left{left:0} }
 
+/* ---- left panel: dropdown filters, entry-model tabs, rank-by list ---- */
+.lpgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lplab{display:block;font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
+.lplab select{margin-top:5px;font-size:13px;font-weight:600;padding:8px 9px;text-transform:none;letter-spacing:0;font-family:Inter,system-ui,sans-serif}
+.lpseg{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.lpseg button{flex:1 1 auto;border:1px solid var(--line);background:var(--panel);color:var(--muted);border-radius:8px;padding:7px 9px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+.lpseg button:hover{border-color:var(--accent);color:var(--ink)}
+.lpseg button.on{background:var(--accent);border-color:var(--accent);color:#04121c}
+.lpnote{font-size:11.5px;color:var(--muted);line-height:1.4;margin-top:9px}
+.lpnote b{color:var(--ink);font-weight:600}
+.lphead{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:8px}
+.lptitle{font-family:"Space Grotesk",sans-serif;font-size:16px;font-weight:600}
+.lpcount{font-size:12px;color:var(--muted)}
+#targets{margin-top:10px}
+.targetlist li.tg2{display:grid;grid-template-columns:16px minmax(0,1fr) auto;column-gap:8px;align-items:start;padding:9px 6px;border-top:1px solid var(--line);border-radius:0}
+.targetlist li.tg2:first-child{border-top:none}
+.targetlist li.tg2.tgsel{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.tg2 .tgrank{margin-top:2px}
+.tg2 .tgmain{flex:1;min-width:0}
+.tg2 .tgname{display:block;font-size:14px}
+.tg2 .tgsub{margin:1px 0 0;font-size:11px}
+.tg2 .tgchips{grid-column:2 / 4;display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.tg2 .tgchip{font-size:10.5px;font-weight:600;padding:2px 6px;border-radius:5px;background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn);white-space:nowrap}
+.tg2 .tgchip.cool{background:var(--panel);color:var(--muted);border:1px solid var(--line)}
+.tg2 .tgbig{text-align:right;max-width:110px}
+.tg2 .tgbig b{display:block;font-family:"Space Grotesk",sans-serif;font-size:17px;font-weight:700;color:var(--accent-ink);line-height:1.1}
+.tg2 .tgbig span{display:block;font-size:10px;color:var(--muted);line-height:1.2;margin-top:2px}
+.chat-intro{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.chat-intro button{border:1px solid var(--accent);background:none;color:var(--accent-2);border-radius:999px;padding:5px 11px;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+.chat-intro button:hover{background:var(--chip);color:var(--ink)}
+.chat-grp{font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--ink-faint);margin:0 0 6px}
+
 /* ===================================================================
    Chat window ("Ask the data")
    The standing right-hand panel. On a computer an open neighbourhood
@@ -548,20 +580,22 @@ body.no-chat #chatBtn,body.no-chat .askbtn{display:none}
 
   <div class="main">
     <aside class="rail" id="rail">
-      <button type="button" id="railMini" title="Show the design controls and the ranked list"><span class="rm-ic">&#9776;</span><span class="rm-t">Design &amp; ranking</span><span class="rm-ic">&rsaquo;</span></button>
+      <button type="button" id="railMini" title="Show the filters and the ranked list"><span class="rm-ic">&#9776;</span><span class="rm-t">Filters &amp; ranking</span><span class="rm-ic">&rsaquo;</span></button>
       <div class="card profilecard">
-        <h3>① Design your practice</h3>
-        <label class="dlab2">Which opportunity do you want to serve?</label>
-        <div id="whoChips" class="chips"></div>
-
-        <label class="dlab2">How would you actually start? <span class="lite">(entry model)</span></label>
-        <div id="modelPick" class="mpick"></div>
+        <div class="lpgrid">
+          <label class="lplab">Sub-region<select id="regionSel"></select></label>
+          <label class="lplab">Who you serve<select id="whoSel"></select></label>
+        </div>
+        <div class="lplab" style="margin-top:12px">How you&rsquo;d start</div>
+        <div id="modelPick" class="lpseg"></div>
+        <div id="modelNote" class="lpnote"></div>
       </div>
 
       <div class="card">
-        <h3>Biggest opportunities · ranked by fit percentile</h3>
+        <div class="lphead"><span class="lptitle">Opportunities</span><span class="lpcount" id="tgCount"></span></div>
+        <label class="lplab">Rank by<select id="rankSel"></select></label>
         <ul class="targetlist" id="targets"></ul>
-        <button type="button" class="askbtn" id="askRank" title="The whole ranked list for this design, as a table in the chat with a spreadsheet to download">See the full ranking in the chat &rarr;</button>
+        <button type="button" class="askbtn" id="askRank" title="The whole list for these choices, as a table in the chat with a spreadsheet to download">See the full ranking in the chat &rarr;</button>
       </div>
     </aside>
     <div class="resizer" id="railResize" title="Drag to resize"></div>
@@ -652,7 +686,8 @@ function rampColor(v){
 function hexRGB(h){h=h.replace('#','');if(h.length===3)h=h.split('').map(c=>c+c).join('');
   return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)];}
 
-function visible(p){ return modelMatch(p); }
+let regionSel='';   // a sub-region name, or '' for all
+function visible(p){ return modelMatch(p) && (!regionSel || p.subregion===regionSel); }
 
 // ---- Design = pick WHICH opportunity to serve (chips). Unmet need, ease of
 //      entry and approval odds are always baked in, so you don't tune them. ----
@@ -735,34 +770,35 @@ function optScore(p){ // fit = how well it matches WHO you serve, blended with b
   return Math.round(100*(wm!=null?0.5*wm+0.5*opp:opp));
 }
 function renderDesigner(){
-  const any=whoActive().length>0;
-  let h=`<button class="chip ${any?'':'on'}" data-k="__all">Everyone</button>`;
-  WHO.forEach(c=>h+=`<button class="chip ${WEIGHTS[c.k]>0?'on':''}" data-k="${c.k}">${c.lab}</button>`);
-  $('whoChips').innerHTML=h;
-  $('whoChips').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{
-    const k=b.dataset.k;
-    if(k==='__all') WHOK.forEach(x=>WEIGHTS[x]=0);
-    else WEIGHTS[k]=WEIGHTS[k]>0?0:1;
-    renderDesigner(); applyDesign();   // re-spotlight the new #1 for this design
-  });
+  // sub-region and who-you-serve dropdowns (one focus at a time; the chat can still combine several)
+  const subs=[...new Set(DATA.hoods.features.map(f=>f.properties.subregion).filter(Boolean))].sort();
+  const cnt=n=>DATA.hoods.features.filter(f=>f.properties.subregion===n).length;
+  const esc=t=>String(t).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+  $('regionSel').innerHTML=`<option value="">All sub-regions</option>`+subs.map(n=>`<option value="${esc(n)}"${regionSel===n?' selected':''}>${esc(n)} (${cnt(n)})</option>`).join('');
+  const cur=whoActive()[0]||'';
+  $('whoSel').innerHTML=`<option value="">Everyone</option>`+WHO.map(c=>`<option value="${c.k}"${cur===c.k?' selected':''}>${esc(c.lab)}</option>`).join('');
+  $('regionSel').onchange=e=>{ regionSel=e.target.value; applyDesign(); };
+  $('whoSel').onchange=e=>{ WHOK.forEach(x=>WEIGHTS[x]=0); if(e.target.value) WEIGHTS[e.target.value]=1; applyDesign(); };
+  $('rankSel').innerHTML=RANKS.map(r=>`<option value="${r.k}"${rankSel===r.k?' selected':''}>${esc(r.lab)}</option>`).join('');
+  $('rankSel').onchange=e=>{ rankSel=e.target.value; renderTargets(); };
 }
 
 // ---- Entry model as an explained multiple-choice (filters the map) ----
 const MODELS=[
- {v:'',t:'Any entry model',d:'Every neighbourhood, however you start.'},
- {v:'Family Health Organization succession',t:'Own a retiring practice',
+ {v:'',t:'Any entry model',s:'Any',d:'Every neighbourhood, however you start.'},
+ {v:'Family Health Organization succession',t:'Own a retiring practice',s:'Retiring practice',
   d:'Inherit a retiring doctor’s roster; bill capitation through a Family Health Organization.',
   req:'A practice to inherit + 5 other independent docs to form the FHO group.',
   trade:'Instant roster, steady capitation. But: no solo FHO (6-doc rule), Ministry sign-off, managed-entry caps, ~2,400 patients/doc.'},
- {v:'Solo fee-for-service',pre:true,t:'Open your own clinic (FFS)',
+ {v:'Solo fee-for-service',pre:true,t:'Open your own clinic (FFS)',s:'Own clinic (FFS)',
   d:'Build a clinic from scratch; bill OHIP per visit.',
   req:'Capital for lease + staff, and patience while the panel fills.',
   trade:'Full control, no entry gate. But: slow ramp, no capitation floor, no outside investors.'},
- {v:'greenfield-cap',fn:p=>!p.oht_hospital_dominated,t:'Open a new capitation practice',
+ {v:'greenfield-cap',fn:p=>!p.oht_hospital_dominated,t:'Open a new capitation practice',s:'New capitation',
   d:'Build a new practice that earns capitation — via a solo CCM contract (FFS + a per-patient top-up) or joining/forming an FHO/FHN group.',
   req:'CCM: open to most docs. Full capitation: Ministry sign-off (managed-entry) + a group to join.',
   trade:'A per-patient income floor without inheriting a practice. But: managed-entry caps limit new seats; hospital-dominated OHTs are hardest to enter.'},
- {v:'Lower priority',t:'Lower priority',
+ {v:'Lower priority',t:'Lower priority',s:'Lower priority',
   d:'Weaker underlying opportunity — demand already served, or entry is hard.',
   req:'',
   trade:'Shown for completeness.'}
@@ -782,12 +818,10 @@ function modelCount(m){
 }
 function renderModels(){
   $('modelPick').innerHTML=MODELS.map(m=>
-    `<button class="mopt ${modelSel===m.v?'on':''}" data-v="${m.v.replace(/"/g,'&quot;')}">
-       <div class="mt">${m.t} <span class="mc">${modelCount(m)}</span></div>
-       <div class="md">${m.d}${m.req?`<div class="mreq"><b>Needs:</b> ${m.req}</div>`:''}${m.trade?`<div class="mtr">${m.trade}</div>`:''}</div></button>`).join('');
-  $('modelPick').querySelectorAll('.mopt').forEach(b=>b.onclick=()=>{
-    modelSel=b.dataset.v; renderModels(); applyDesign();   // re-spotlight the new #1 for this model
-  });
+    `<button type="button" class="${modelSel===m.v?'on':''}" data-v="${m.v.replace(/"/g,'&quot;')}" title="${m.t}">${m.s} (${modelCount(m)})</button>`).join('');
+  $('modelPick').querySelectorAll('button').forEach(b=>b.onclick=()=>{ modelSel=b.dataset.v; renderModels(); applyDesign(); });
+  const m=MODELS.find(x=>x.v===modelSel)||MODELS[0];
+  $('modelNote').innerHTML=`<b>${m.t}.</b> ${m.d}${m.req?` <b>Needs:</b> ${m.req}`:''}${m.trade?` ${m.trade}`:''}`;
 }
 function styleHood(f){
   const p=f.properties, vis=visible(p), s=optScore(p);
@@ -1377,26 +1411,50 @@ function topHoodProps(){
   return feats.length?feats[0].p:null;
 }
 // re-draw list + map and spotlight the new #1 (used when the design controls change)
-function applyDesign(){ selected=topHoodProps()||selected; refresh(); }
+function applyDesign(){ refresh(); }   // filters changed: redraw the list and map; an open neighbourhood stays as it is
 
 function unrostered(p){return Math.round((p.pop||0)*(p.enrol_rate_pct!=null?(100-p.enrol_rate_pct)/100:0));}
+// What the list can be ranked by: each is one fact pattern from the data.
+const fmtInt=v=>Math.round(v).toLocaleString();
+const RANKS=[
+ {k:'fit',   lab:'Best overall fit for this practice',        cap:'practice fit (0–100)',      val:p=>optScore(p)},
+ {k:'unros', lab:'Most residents with no family doctor',      cap:'with no family doctor',     val:p=>unrostered(p), fmt:fmtInt},
+ {k:'unrosp',lab:'Highest share with no family doctor',       cap:'of residents not enrolled', val:p=>p.enrol_rate_pct==null?null:100-p.enrol_rate_pct, fmt:v=>v.toFixed(1)+'%'},
+ {k:'orph',  lab:'Most patients on a doctor aged 65+',        cap:'on a doctor aged 65+',      val:p=>p.est_orphaned_patients, fmt:fmtInt},
+ {k:'orphp', lab:'Highest share of patients on a doctor 65+', cap:'of enrolled patients',      val:p=>p.pct_on_65plus_doc, fmt:v=>(+v).toFixed(1)+'%'},
+ {k:'ed',    lab:'Highest emergency-room use',                cap:'ER visits per 1,000',       val:p=>p.ed_rate},
+ {k:'grow',  lab:'Most new residents on the way',             cap:'incoming residents',        val:p=>p.future_residents, fmt:fmtInt},
+ {k:'fp',    lab:'Fewest family practices nearby',            cap:'family practices in 5 km',  val:p=>p.fp_within_5km, asc:true},
+ {k:'award', lab:'Best odds of team funding',                 cap:'award-fit (0–100)',         val:p=>awardFit(p)},
+ {k:'women', lab:'Strongest women’s-health opportunity',      cap:'women’s-health score',      val:p=>p.women_health_score==null?null:Math.round(p.women_health_score)}
+];
+let rankSel='fit';
+function rankedHoods(){
+  const R=RANKS.find(r=>r.k===rankSel)||RANKS[0];
+  const rows=DATA.hoods.features.map(f=>f.properties).filter(visible).map(p=>({p,fit:optScore(p),v:R.val(p)}));
+  rows.sort((a,b)=>{ const an=a.v==null, bn=b.v==null; if(an||bn) return an-bn;
+    return (R.asc?a.v-b.v:b.v-a.v) || b.fit-a.fit || unrostered(b.p)-unrostered(a.p); });
+  return {R,rows};
+}
 function renderTargets(){
-  const feats=DATA.hoods.features.map(f=>f.properties).filter(visible)
-    .map(p=>({p,fit:optScore(p),size:unrostered(p)}))
-    .map(x=>({...x,opp:Math.round(x.fit/100*x.size)}))   // opportunity = fit × un-rostered demand
-    .sort((a,b)=>b.fit-a.fit || b.opp-a.opp).slice(0,10);   // rank by fit score (tie-break on raw opportunity)
-  const row=({p,fit,size},i)=>{
-    const bits=[`gap ${gapFmt(gapVal(p))}`,`${fmtK(size)} un-rostered`];
-    if(p.est_orphaned_patients) bits.push(`${fmtK(p.est_orphaned_patients)} on a 65+ doc`);
-    if(p.ed_rate!=null) bits.push(`${p.ed_rate}/1k ER`);
+  const {R,rows}=rankedHoods();
+  $('tgCount').textContent=rows.length+' neighbourhood'+(rows.length===1?'':'s');
+  const row=({p,fit,v},i)=>{
+    const chips=[];
+    if(R.k!=='unros') chips.push(`<span class="tgchip">${fmtInt(unrostered(p))} no family doctor</span>`);
+    if(R.k!=='orph' && p.est_orphaned_patients) chips.push(`<span class="tgchip">${fmtInt(p.est_orphaned_patients)} on a 65+ doctor</span>`);
+    if(R.k!=='ed' && p.ed_rate!=null) chips.push(`<span class="tgchip cool">${p.ed_rate}/1k ER</span>`);
+    if(R.k!=='fp' && p.fp_within_5km!=null) chips.push(`<span class="tgchip cool">${p.fp_within_5km} practices in 5 km</span>`);
     const sel=selected&&p.code===selected.code;
-    return `<li data-code="${p.code}" class="${sel?'tgsel':''}">
-      <div class="tgrow1"><span class="tgrank">${i+1}</span><span class="tgname">${p.name}</span><span class="tgfit num">${fit}</span></div>
-      <div class="tgsub">${bits.join(' · ')}</div></li>`;};
-  const rows=feats.map(row);
-  const hdr=`<li class="tghdr"><span>neighbourhood · the numbers behind it</span><span>percentile</span></li>`;
-  const more=rows.length>5?`<li class="tgmore"><details><summary>Show ranks 6–${rows.length}</summary><ul class="targetlist tgmoreul">${rows.slice(5).join('')}</ul></details></li>`:'';
-  $('targets').innerHTML=hdr+rows.slice(0,5).join('')+more;
+    return `<li data-code="${p.code}" class="tg2 ${sel?'tgsel':''}">
+      <span class="tgrank">${i+1}</span>
+      <div class="tgmain"><span class="tgname">${p.name}</span>
+        <div class="tgsub">${p.subregion||''}${R.k!=='fit'?` · fit ${fit}`:''}</div></div>
+      <div class="tgbig"><b class="num">${v==null?'—':(R.fmt?R.fmt(v):v)}</b><span>${R.cap}</span></div>
+      <div class="tgchips">${chips.join('')}</div></li>`;};
+  const html=rows.map(row);
+  const more=html.length>10?`<li class="tgmore"><details><summary>Show ranks 11–${html.length}</summary><ul class="targetlist tgmoreul">${html.slice(10).join('')}</ul></details></li>`:'';
+  $('targets').innerHTML=(html.length?html.slice(0,10).join(''):'<li class="tghdr" style="padding:10px 4px;text-transform:none">No neighbourhood matches these choices.</li>')+more;
   $('targets').querySelectorAll('li[data-code]').forEach(li=>li.onclick=()=>{
     const l=findLayer(li.dataset.code);
     if(l){ hoodPick(); openDetail(l.feature.properties); fitVisible(l.getBounds(),14); }  // click = jump there
@@ -1458,11 +1516,8 @@ async function init(){
   refresh();
   dragLegend();
   $('spin').style.display='none';
-  // default view: show the left list AND open the #1-ranked neighbourhood on the right,
-  // so a first-time reader doesn't miss it by not knowing to click.
+  // default view: the left list is shown; a neighbourhood opens only when one is picked
   $('rail').classList.add('open');
-  const first=$('targets').querySelector('li[data-code]');
-  if(first){const l=findLayer(first.dataset.code); if(l) openDetail(l.feature.properties);}
   try{ initChat(); }catch(e){ console.error(e); document.body.classList.add('no-chat'); }   // the map never depends on the chat
   if(!savedV) fitVisible(hoodLayer.getBounds());   // first visit: show the whole city in the uncovered strip
 }
@@ -1737,7 +1792,7 @@ function chatSystemPrompt(){
 
 Who is asking and what they want: a family physician in Ontario, usually early in their career and moving from associate or walk-in work into owning a practice, or someone advising one. They are choosing a neighbourhood and a way to start. They already know medicine and roughly how OHIP pays (fee-for-service, capitation). Do not explain those unless asked. What I add is what they cannot see from inside a clinic: where residents have no family doctor, where rosters sit with doctors close to retirement, how crowded each area already is, how winnable team funding is there, and whether the money works. Lead with those.
 
-Today is ${new Date().toISOString().slice(0,10)}. I hold ${n} Toronto neighbourhoods (${(t.population||0).toLocaleString()} residents, 2021 Census) in ${(S.subregions||[]).length} health-planning sub-regions, built on ${S.build_date||"?"}: about ${(t.est_orphaned_patients||0).toLocaleString()} patients on a family doctor aged 65 or older, ${t.team_sites||0} funded primary-care team locations, ${t.hospitals||0} hospitals, ${t.osm_offices||0} family-practice offices, ${t.osm_walkins||0} walk-in clinics, and a cash-flow calculator for each neighbourhood. Each question arrives with a note in square brackets saying what is on the person's screen: the practice design, the entry model and any neighbourhood that is open. Practice fit follows that design unless they ask for another, and "this neighbourhood", "here" or "this area" means the open one. Never repeat the note back. You cannot see any of the data directly. The lookup tools fetch it, so use them for every factual question, and call several in one step when the question needs several.
+Today is ${new Date().toISOString().slice(0,10)}. I hold ${n} Toronto neighbourhoods (${(t.population||0).toLocaleString()} residents, 2021 Census) in ${(S.subregions||[]).length} health-planning sub-regions, built on ${S.build_date||"?"}: about ${(t.est_orphaned_patients||0).toLocaleString()} patients on a family doctor aged 65 or older, ${t.team_sites||0} funded primary-care team locations, ${t.hospitals||0} hospitals, ${t.osm_offices||0} family-practice offices, ${t.osm_walkins||0} walk-in clinics, and a cash-flow calculator for each neighbourhood. Each question arrives with a note in square brackets saying what is on the person's screen: the practice design, the entry model, the sub-region filter, how the left list is ranked, and any neighbourhood that is open. Practice fit follows that design unless they ask for another, and "this neighbourhood", "here" or "this area" means the open one. Never repeat the note back. You cannot see any of the data directly. The lookup tools fetch it, so use them for every factual question, and call several in one step when the question needs several.
 
 Every number, name, date and link you give has to come from a lookup result in this conversation. Never fill a gap from general knowledge, including general knowledge about Toronto, its neighbourhoods, its hospitals or Ontario health policy. If a lookup comes back empty or I don't hold what was asked, say so in one line and offer the nearest thing I do hold.
 - Do not rank or compare ("the biggest", "the most", "the only") unless a lookup in this conversation ranked it that way.
@@ -1787,7 +1842,7 @@ How to answer. The person wants to leave with what they need without opening any
 // word-for-word the same for a whole conversation, which the service requires).
 function chatScreenNote(){
   const mod=MODELS.find(m=>m.v===modelSel), p=chatSelHood();
-  return "[On screen now. Practice design: "+chatFocusLabel(whoActive()).replace(/_/g," ")+". Entry model: "+(mod&&mod.v?mod.t:"any")+". Neighbourhood open: "+(p?p.name:"none")+".]";
+  return "[On screen now. Practice design: "+chatFocusLabel(whoActive()).replace(/_/g," ")+". Entry model: "+(mod&&mod.v?mod.t:"any")+". Sub-region filter: "+(regionSel||"all")+". Left list ranked by: "+((RANKS.find(r=>r.k===rankSel)||RANKS[0]).lab)+". Neighbourhood open: "+(p?p.name:"none")+".]";
 }
 let chatSysMemo=null;
 function chatSystemFor(conv){
@@ -2307,6 +2362,12 @@ function chatWelcome(){
   chatLogEl().innerHTML="";
   const d=chatAdd("chat-welcome",'<div class="chat-hello">Ask the data</div>'+
     '<div class="chat-sub">'+chatHoods().length.toLocaleString()+' Toronto neighbourhoods: where to open a women&rsquo;s-health clinic, take over a retiring practice or start your own, and how each approach compares. Pick a neighbourhood to ask about it directly.</div>');
+  const g1=document.createElement("div"); g1.className="chat-grp"; g1.textContent="New here?"; d.appendChild(g1);
+  const intro=document.createElement("div"); intro.className="chat-intro";
+  [["about","What is this tool?"],["howto","How do I use it?"],["sources","Where does the data come from?"]].forEach(([k,lab])=>{
+    const b=document.createElement("button"); b.type="button"; b.textContent=lab; b.onclick=()=>chatInstant(k); intro.appendChild(b); });
+  d.appendChild(intro);
+  const g2=document.createElement("div"); g2.className="chat-grp"; g2.textContent="Explore the market"; d.appendChild(g2);
   const chips=document.createElement("div"); chips.className="chat-starters";
   CHAT_STARTERS.forEach(([title,sub,q])=>{
     const b=document.createElement("button"); b.type="button";
@@ -2327,12 +2388,12 @@ const chatCell=v=>(v==null||v==="")?"—":(""+v).replace(/\|/g,"/").replace(/\s+
 function chatMdTable(head, rows){
   return "| "+head.join(" | ")+" |\n|"+head.map(()=>"---").join("|")+"|\n"+rows.map(r=>"| "+r.map(chatCell).join(" | ")+" |").join("\n");
 }
-// The whole ranked list for the design chosen on the site (the left panel shows ten).
+// The whole ranked list for the design chosen on the site (by practice fit; the left panel can rank by other facts).
 function chatMdRanking(){
   const who=whoActive(), mod=MODELS.find(m=>m.v===modelSel), entry=modelSel?CHAT_ENTRY_NAME[modelSel]:null;
-  const input={focus:who.map(k=>CHAT_FOCUS_NAME[k])}; if(entry) input.entry_model=entry;
+  const input={focus:who.map(k=>CHAT_FOCUS_NAME[k])}; if(entry) input.entry_model=entry; if(regionSel) input.sub_region=regionSel;
   const {rows,ctx}=chatSorted(input), top=rows.slice(0,25);
-  const md=rows.length+" neighbourhood"+(rows.length===1?"":"s")+" match your design (focus: "+chatFocusLabel(who).replace(/_/g," ")+"; entry model: "+(mod&&mod.v?mod.t:"any")+"), ranked by practice fit."+
+  const md=rows.length+" neighbourhood"+(rows.length===1?"":"s")+" match your design (focus: "+chatFocusLabel(who).replace(/_/g," ")+"; entry model: "+(mod&&mod.v?mod.t:"any")+"; sub-region: "+(regionSel||"all")+"), ranked by practice fit."+
     (rows.length>top.length?" The top "+top.length+" are below; the file holds all "+rows.length+" with every statistic.":" The file holds every statistic.")+"\n\n"+
     chatMdTable(["#","Neighbourhood","Fit","Net gap","No family doctor","On a doctor 65+","ER visits / 1,000"],
       top.map((p,k)=>[k+1,chatSeen(p).name,chatFit(p,ctx.who),gapFmt(gapVal(p)),chatN(unrostered(p)),chatN(p.est_orphaned_patients),p.ed_rate]))+
@@ -2358,8 +2419,44 @@ function chatMdNearby(p){
     "\n\nTeams, hospitals and long-term-care homes are from Ontario Health (2024). Walk-ins and family-practice offices are from OpenStreetMap, so some are missing or unnamed; check locally.";
   return {md, files:[]};
 }
+function chatMdAbout(){
+  const S=DATA.summary||{}, t=S.totals||{}, n=chatHoods().length;
+  return {files:[], md:"**Market Explorer** is a map of Toronto’s "+n+" neighbourhoods for a family doctor deciding where to take over or open a practice.\n\n"+
+    "For each neighbourhood it brings together what you cannot see from inside a clinic:\n"+
+    "- **Unmet demand**: residents with no family doctor, and emergency-room use as a sign of weak access.\n"+
+    "- **Rosters about to change hands**: patients whose family doctor is 65 or older (about "+chatN(t.est_orphaned_patients)+" city-wide).\n"+
+    "- **Competition**: family practices, walk-in clinics, funded teams and hospitals nearby.\n"+
+    "- **Growth**: new residents expected from building permits.\n"+
+    "- **Funding odds**: how well the area fits the way the province scores team funding.\n"+
+    "- **The money**: an editable cash-flow estimate per doctor under each billing model.\n\n"+
+    "It rolls these into one **practice fit** score from 0 to 100, which is a rank among the "+n+" neighbourhoods for the practice you describe.\n\n"+
+    "What it is not: it does not name doctors or say when anyone will retire, clinic counts from the public map can miss clinics, and the cash-flow figures are planning assumptions. Treat it as a way to shortlist neighbourhoods, then check locally.\n\n"+
+    "This chat answers from the same data. Ask in plain English, for example “Where are the most residents without a family doctor in Scarborough?”"};
+}
+function chatMdHowTo(){
+  return {files:[], md:"**How to use Market Explorer**\n\n"+
+    "1. **Narrow it down (left panel).** Pick a sub-region, who you want to serve, and how you would start: any way, a retiring practice, your own fee-for-service clinic, or a new capitation practice. The map dims every neighbourhood that does not match.\n"+
+    "2. **Rank by a fact.** Use *Rank by* to order the list by what matters to you: best overall fit, most residents with no family doctor, most patients on a doctor aged 65+, emergency-room use, new residents on the way, fewest practices nearby, or odds of team funding. The number on the right of each row is that fact.\n"+
+    "3. **Read the map.** Colour is practice fit: red is stronger, yellow weaker. The dots are government-approved capitation sites, hospitals and women’s-health clinics; switch them on and off in the legend.\n"+
+    "4. **Open a neighbourhood.** Click one in the list or on the map. Its panel shows the gap you would fill, the watch-outs, the team-funding fit, every statistic against the city norm, and a cash-flow calculator you can edit.\n"+
+    "5. **Ask here.** Type a question, or use the shortcuts that appear above the box when a neighbourhood is open. Answers come only from this site’s data, tables can be downloaded, and names in an answer open that neighbourhood.\n\n"+
+    "Tip: “See the full ranking in the chat” under the list gives every matching neighbourhood as a table with a spreadsheet."};
+}
+function chatMdSources(){
+  const S=DATA.summary||{}, src=S.sources||{};
+  const rows=Object.values(src).map(x=>[x.url?"["+String(x.label).replace(/[\[\]]/g,"")+"]("+x.url+")":x.label, x.org, x.vintage]);
+  return {files:[], md:"Everything here is built from public, open data"+(S.build_date?" (last built "+S.build_date+")":"")+". Nothing is private or purchased.\n\n"+
+    chatMdTable(["What (links to the source)","Who publishes it","As of"],rows)+
+    "\n\n**What is measured and what is estimated**\n"+
+    "- Measured: residents, age groups, enrolment with a family doctor, patients on a doctor aged 65+, emergency visits, building permits.\n"+
+    "- Estimated by this tool: practices set to retire (patients on a 65+ doctor divided by a typical roster), future residents, team-funding odds, lease cost and the cash flow.\n"+
+    "- Clinic and walk-in locations come from OpenStreetMap, which volunteers maintain, so some are missing."};
+}
 const CHAT_INSTANT={
-  ranking:{q:()=>"Full ranking for my practice design", step:"From the ranked list", md:chatMdRanking},
+  about:{q:()=>"What is this tool?", step:"About Market Explorer", md:chatMdAbout},
+  howto:{q:()=>"How do I use it?", step:"About Market Explorer", md:chatMdHowTo},
+  sources:{q:()=>"Where does the data come from?", step:"From the data’s source list", md:chatMdSources},
+  ranking:{q:()=>"Full ranking for my choices on the left", step:"From the ranked list", md:chatMdRanking},
   nearby:{q:n=>n+": teams, hospitals and clinics nearby", step:"From the map's places", md:chatMdNearby}
 };
 function chatInstant(kind, p){
