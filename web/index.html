@@ -21,18 +21,22 @@
   --mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;
   --glow:0 0 0 1px rgba(11,107,203,.10),0 0 22px rgba(11,107,203,.12);
   --grid:rgba(11,107,203,.07);
+  /* see-through panel backgrounds: light here, dark in the dark theme (they used to be dark in both) */
+  --rail-glass:rgba(244,246,248,.72); --detail-glass:rgba(248,250,252,.90); --glass-shadow:rgba(15,23,42,.16);
 }
 :root:not([data-theme="light"]){ @media (prefers-color-scheme:dark){
   --bg:#050b16; --panel:rgba(14,28,50,.60); --panel2:rgba(10,21,40,.50); --ink:#dce9fb; --muted:#80a0c4;
   --line:rgba(90,185,245,.22); --accent:#38d6ff; --accent-ink:#9ae8ff;
   --tierC:#64748b; --shadow:0 1px 2px rgba(0,0,0,.4),0 12px 34px rgba(0,0,0,.5);
   --glow:0 0 0 1px rgba(56,214,255,.14),0 0 26px rgba(26,120,200,.22); --grid:rgba(90,185,245,.09);
+  --rail-glass:rgba(8,16,30,.44); --detail-glass:rgba(9,17,32,.66); --glass-shadow:rgba(0,0,0,.45);
 }}
 :root[data-theme="dark"]{
   --bg:#050b16; --panel:rgba(14,28,50,.60); --panel2:rgba(10,21,40,.50); --ink:#dce9fb; --muted:#80a0c4;
   --line:rgba(90,185,245,.22); --accent:#38d6ff; --accent-ink:#9ae8ff;
   --tierC:#64748b; --shadow:0 1px 2px rgba(0,0,0,.4),0 12px 34px rgba(0,0,0,.5);
   --glow:0 0 0 1px rgba(56,214,255,.14),0 0 26px rgba(26,120,200,.22); --grid:rgba(90,185,245,.09);
+  --rail-glass:rgba(8,16,30,.44); --detail-glass:rgba(9,17,32,.66); --glass-shadow:rgba(0,0,0,.45);
 }
 *{box-sizing:border-box}
 html,body{height:100%}
@@ -355,11 +359,11 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
 /* full-bleed map; glass panels float over it */
 .main{display:block}
 #map{position:absolute;inset:0;width:100%;height:100%}
-.rail{position:absolute;left:0;top:0;bottom:0;width:var(--railw,360px);z-index:1100;background:rgba(8,16,30,.44)}
-.detail{background:rgba(9,17,32,.66)}
+.rail{position:absolute;left:0;top:0;bottom:0;width:var(--railw,360px);z-index:1100;background:var(--rail-glass)}
+.detail{background:var(--detail-glass)}
 header,.rail,.detail,.card,.mapctl{backdrop-filter:blur(16px) saturate(1.2);-webkit-backdrop-filter:blur(16px) saturate(1.2)}
 .card{box-shadow:0 6px 20px rgba(0,0,0,.28)}
-.detail{box-shadow:-8px 0 36px rgba(0,0,0,.45)}
+.detail{box-shadow:-8px 0 36px var(--glass-shadow)}
 .mapctl{box-shadow:0 6px 20px rgba(0,0,0,.3)}
 /* restrained mono micro-labels */
 .card h3,.dsec,.tghdr,.dgrp,.acol .ah,.modelbox .ml,.ptile .pl,.collap summary,.legend .ends,.brand .tag{font-family:var(--mono)}
