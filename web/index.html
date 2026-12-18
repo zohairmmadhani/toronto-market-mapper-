@@ -379,6 +379,156 @@ header,.rail,.detail,.card,.mapctl{backdrop-filter:blur(16px) saturate(1.2);-web
 .leaflet-control-attribution{background:rgba(5,11,22,.55)!important;color:var(--muted)!important}
 .leaflet-control-attribution a{color:var(--accent-ink)!important}
 @media(max-width:860px){ .rail{width:320px;max-width:88vw} .leaflet-top.leaflet-left{left:0} }
+
+/* ===================================================================
+   Chat window ("Ask the data")
+   The standing right-hand panel. On a computer an open neighbourhood
+   sits on the LEFT, as an extension of the left panel, which folds to
+   a ribbon while a picked neighbourhood is open. On small screens the
+   neighbourhood stays a right-hand drawer and may overlap the chat
+   (body.chat-over); whichever was used last is on top.
+=================================================================== */
+#chatPanel{--panel-solid:var(--bg);--border:var(--line);--chip:var(--panel2);--ink-soft:var(--muted);--ink-faint:var(--muted);
+  --accent-2:var(--accent-ink);--bad:var(--crit);
+  position:fixed;right:0;top:0;bottom:0;width:400px;max-width:100vw;z-index:1490;display:none;flex-direction:column;
+  background:var(--panel-solid);border-left:1px solid var(--border);box-shadow:-8px 0 36px rgba(0,0,0,.35);overflow:hidden}
+#chatPanel.open{display:flex}
+/* the closed neighbourhood panel is parked off-screen to the right; it must not widen the page (on a phone that also widened the chat) */
+html,body{overflow-x:hidden}
+body{position:relative}
+#chatPanel.max{width:min(1040px,100vw) !important}
+@media(min-width:861px){
+  .detail{left:var(--railcur,360px);right:auto;top:var(--hdrh,64px);height:calc(100% - var(--hdrh,64px));z-index:1090;max-width:var(--detailmax,92vw);
+    border-left:none;border-right:1px solid var(--line);box-shadow:8px 0 36px rgba(0,0,0,.45);
+    transform:translateX(calc(-100% - var(--railcur,360px) - 40px));transition:transform .28s cubic-bezier(.4,0,.2,1),left .2s}
+  .detail.open{transform:none}
+  #detailResize{left:auto;right:0;transform:translateX(5px)}
+  .leaflet-top.leaflet-left{left:var(--mapleft,var(--railw,360px))}
+  body.hood-open .hamb{display:inline-flex}
+}
+body.chat-over.chat-front #chatPanel{z-index:1510}
+/* While a picked neighbourhood is open the left panel folds to a ribbon and the
+   neighbourhood takes its place; click the ribbon to bring the left panel back. */
+#railMini{display:none}
+body.rail-mini .rail{width:46px;padding:0;overflow:hidden}
+body.rail-mini .rail > .card{display:none}
+body.rail-mini #railMini{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%;height:100%;padding:14px 0;
+  background:none;border:none;color:var(--muted);cursor:pointer;font:inherit}
+body.rail-mini #railMini:hover{color:var(--ink);background:var(--panel2)}
+#railMini .rm-ic{font-size:16px;line-height:1}
+#railMini .rm-t{writing-mode:vertical-rl;font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:.9px;text-transform:uppercase;white-space:nowrap}
+body.rail-mini #railResize{display:none}
+.legend{left:var(--mapmid,50%)}
+#chatPanel.max{z-index:1510}
+.chat-msg.user.flash{animation:chatFlash 1.1s ease-out}
+@keyframes chatFlash{0%{box-shadow:0 0 0 3px var(--accent)}100%{box-shadow:0 0 0 3px transparent}}
+#chatBtn{white-space:nowrap;border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.chat-rz{position:absolute;z-index:3;touch-action:none;left:0;top:0;bottom:0;width:7px;cursor:ew-resize}
+.chat-rz:hover{background:linear-gradient(270deg,transparent,rgba(56,214,255,.25))}
+#chatPanel.max .chat-rz{display:none}
+.chat-head{display:flex;align-items:baseline;gap:6px;padding:10px 8px 9px 8px;border-bottom:1px solid var(--border)}
+#chatPanel.max .chat-head{padding-left:max(8px,calc(50% - 408px));padding-right:max(8px,calc(50% - 408px))}
+#chatPanel.max #chatCtx{padding-left:max(16px,calc(50% - 400px));padding-right:max(16px,calc(50% - 400px))}
+.chat-head b{font-size:13.5px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.01em;padding-left:8px}
+.chat-head button{background:none;border:1px solid transparent;color:var(--ink-soft);border-radius:8px;
+  height:30px;min-width:30px;padding:0 8px;cursor:pointer;font-size:12.5px;font-weight:700;white-space:nowrap;flex:none}
+.chat-head button:hover{color:var(--ink);background:var(--chip)}
+.chat-head button:disabled{opacity:.35;cursor:default}
+#chatTxtDn{font-size:11.5px}
+#chatTxtUp{font-size:15px}
+#chatLog{flex:1;overflow-y:auto;padding:16px 16px 10px;display:flex;flex-direction:column;gap:12px;font-size:14px;line-height:1.55;
+  user-select:text;-webkit-user-select:text}
+#chatPanel.max #chatLog{padding-left:max(16px,calc(50% - 400px));padding-right:max(16px,calc(50% - 400px))}
+#chatPanel.max .chat-form{margin-left:max(16px,calc(50% - 400px));margin-right:max(16px,calc(50% - 400px))}
+.chat-msg{max-width:100%;overflow-wrap:anywhere}
+.chat-msg.user{align-self:flex-end;max-width:86%;background:var(--chip);border:1px solid var(--border);color:var(--ink);padding:8px 13px;
+  border-radius:16px 16px 4px 16px;white-space:pre-wrap}
+.chat-turn{display:flex;flex-direction:column;gap:8px;min-width:0}
+.chat-msg.bot{color:var(--ink)}
+.chat-msg.bot p{margin:0 0 9px}.chat-msg.bot p:last-child{margin-bottom:0}
+.chat-msg.bot ul,.chat-msg.bot ol{margin:0 0 9px;padding-left:20px}
+.chat-msg.bot li{margin-bottom:3px}
+.chat-msg.bot h4{margin:12px 0 5px;font-size:14px}
+.chat-msg.bot h4:first-child{margin-top:0}
+.chat-msg.bot code{background:var(--chip);padding:1px 5px;border-radius:5px;font-size:12.5px}
+.chat-msg.bot a{color:var(--accent-2);text-underline-offset:2px}
+.chat-msg.bot .chat-org{color:var(--accent-2);font-weight:600;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+.chat-tblwrap{overflow-x:auto;margin:0 0 4px;border:1px solid var(--border);border-radius:10px}
+.chat-msg.bot table{border-collapse:collapse;font-size:12.5px;width:100%}
+.chat-msg.bot th,.chat-msg.bot td{padding:6px 9px;text-align:left;border-bottom:1px solid var(--border);vertical-align:top}
+.chat-msg.bot th{background:var(--chip);font-weight:700;white-space:nowrap}
+.chat-msg.bot td,.chat-msg.bot th{overflow-wrap:normal;word-break:normal}
+.chat-msg.bot td a{overflow-wrap:break-word}
+.chat-msg.bot td:first-child{min-width:130px}
+.chat-msg.bot tr:last-child td{border-bottom:none}
+.chat-tblbar{display:flex;justify-content:flex-end;margin:0 0 9px}
+.chat-tblbtn,.chat-acts button{background:none;border:none;color:var(--ink-faint);font-size:12px;font-weight:700;cursor:pointer;padding:3px 6px;border-radius:6px}
+.chat-tblbtn:hover,.chat-acts button:hover{color:var(--ink);background:var(--chip)}
+.chat-acts{display:flex;gap:4px;margin-top:-2px;margin-left:-6px}
+.chat-tblbar .chat-tblbtn{margin-right:-6px}
+.chat-files{display:flex;flex-wrap:wrap;gap:8px}
+.chat-file{display:flex;align-items:center;gap:10px;background:var(--chip);border:1px solid var(--border);border-radius:12px;padding:8px 13px 8px 9px;
+  cursor:pointer;color:var(--ink);text-align:left;font:inherit;max-width:100%}
+.chat-file:hover{border-color:var(--accent)}
+.chat-file:disabled{opacity:.6;cursor:default}
+.chat-file-ic{width:32px;height:32px;border-radius:9px;background:var(--accent);color:#04121c;display:flex;align-items:center;justify-content:center;font-weight:900;flex:none}
+.chat-file b{display:block;font-size:13px;overflow-wrap:anywhere}
+.chat-file small{display:block;font-size:11.5px;color:var(--ink-faint)}
+.chat-step{font-size:12px;color:var(--ink-faint);display:flex;align-items:center;gap:6px}
+.chat-step::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent);flex:none}
+.chat-step.live::before{animation:chatPulse 1s infinite}
+@keyframes chatPulse{50%{opacity:.25}}
+.chat-note{font-size:12.5px;color:var(--ink-soft);background:var(--chip);border-radius:10px;padding:8px 11px}
+.chat-note.err{color:var(--bad);border:1px solid var(--bad);background:none}
+.chat-welcome{margin:0;padding:4px 2px 10px}
+.chat-hello{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;font-size:24px;line-height:1.2;margin-bottom:6px;color:var(--ink)}
+.chat-sub{color:var(--ink-soft);font-size:13.5px;margin-bottom:14px}
+.chat-starters{display:flex;flex-direction:column;gap:8px}
+.chat-starters button{display:block;width:100%;background:var(--chip);border:1px solid var(--border);color:var(--ink);border-radius:12px;
+  padding:10px 12px;cursor:pointer;text-align:left;font:inherit}
+.chat-starters button b{display:block;font-size:13px;margin-bottom:2px}
+.chat-starters button span{display:block;font-size:12px;color:var(--ink-faint);line-height:1.35}
+.chat-starters button:hover{border-color:var(--accent)}
+#chatCtx{display:none;flex:none;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 16px 0;font-size:12.5px;color:var(--ink-soft)}
+#chatCtx.on{display:flex}
+#chatCtx b{color:var(--ink);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#chatCtx button{border:1px solid var(--border);background:var(--chip);color:var(--ink);border-radius:999px;padding:4px 10px;font:inherit;font-size:12px;cursor:pointer}
+#chatCtx button:hover{border-color:var(--accent)}
+.chat-form{display:flex;gap:8px;margin:6px 16px 14px;padding:6px 6px 6px 12px;border:1px solid var(--border);border-radius:16px;
+  background:var(--chip);align-items:flex-end}
+.chat-form:focus-within{border-color:var(--accent)}
+.chat-form textarea{flex:1;resize:none;background:none;border:none;color:var(--ink);
+  padding:7px 0;font:inherit;font-size:14px;max-height:160px;min-height:34px;outline:none}
+.chat-form button{background:var(--accent);color:#04121c;border:none;border-radius:11px;height:34px;width:34px;flex:none;
+  font-weight:900;cursor:pointer;font-size:16px;line-height:1}
+.chat-form button.stop{font-size:11px}
+#chatHist{display:none;flex:1;overflow-y:auto;padding:12px}
+#chatPanel.hist #chatHist{display:block}
+#chatPanel.hist #chatLog,#chatPanel.hist .chat-form,#chatPanel.hist #chatCtx{display:none}
+.chat-hist-top{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.chat-hist-top b{flex:1;font-size:14px}
+.chat-hist-top button{background:none;border:1px solid var(--border);color:var(--ink-soft);border-radius:8px;height:28px;padding:0 9px;cursor:pointer;font-size:12px;font-weight:700}
+.chat-hist-top button:hover{color:var(--ink);border-color:var(--accent)}
+.chat-hrow{display:flex;align-items:stretch;border-radius:10px}
+.chat-hrow:hover,.chat-hrow.on{background:var(--chip)}
+.chat-hopen{flex:1;min-width:0;background:none;border:none;color:var(--ink);text-align:left;padding:8px 10px;cursor:pointer;font:inherit}
+.chat-hopen b{display:block;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-hopen span{display:block;font-size:11.5px;color:var(--ink-faint)}
+.chat-hdel{background:none;border:none;color:var(--ink-faint);cursor:pointer;font-size:16px;padding:0 10px;border-radius:8px}
+.chat-hdel:hover{color:var(--bad)}
+.chat-small{font-size:12px;color:var(--ink-faint);margin-top:10px}
+/* buttons elsewhere on the site that hand a question or a ready table to the chat */
+.askbtn{width:100%;margin-top:10px;border:1px solid var(--accent);background:none;color:var(--accent-ink);border-radius:10px;padding:8px 10px;
+  font:inherit;font-size:13px;font-weight:600;cursor:pointer;text-align:left}
+.askbtn:hover{background:var(--panel2)}
+.detailfoot .askbtn{width:auto;margin-top:0}
+body.no-chat #chatBtn,body.no-chat .askbtn{display:none}
+@media (max-width:640px){
+  #chatPanel,#chatPanel.max{inset:0 !important;width:auto !important;max-width:none;border:none;z-index:1700}
+  .chat-rz,#chatMax{display:none}
+  .chat-form textarea,#chatLog{font-size:16px}
+  #chatBtn .btn-txt{display:none}
+}
 </style>
 </head>
 <body>
@@ -392,11 +542,13 @@ header,.rail,.detail,.card,.mapctl{backdrop-filter:blur(16px) saturate(1.2);-web
         <div class="tag" id="tagline">Toronto primary care · <span id="hcount">158</span> shown</div>
       </div>
     </div>
+    <button class="hbtn" id="chatBtn" title="Ask questions about the neighbourhoods in plain English">&#10022; <span class="btn-txt">Ask the data</span></button>
     <div class="spacer"></div>
   </header>
 
   <div class="main">
     <aside class="rail" id="rail">
+      <button type="button" id="railMini" title="Show the design controls and the ranked list"><span class="rm-ic">&#9776;</span><span class="rm-t">Design &amp; ranking</span><span class="rm-ic">&rsaquo;</span></button>
       <div class="card profilecard">
         <h3>① Design your practice</h3>
         <label class="dlab2">Which opportunity do you want to serve?</label>
@@ -409,6 +561,7 @@ header,.rail,.detail,.card,.mapctl{backdrop-filter:blur(16px) saturate(1.2);-web
       <div class="card">
         <h3>Biggest opportunities · ranked by fit percentile</h3>
         <ul class="targetlist" id="targets"></ul>
+        <button type="button" class="askbtn" id="askRank" title="The whole ranked list for this design, as a table in the chat with a spreadsheet to download">See the full ranking in the chat &rarr;</button>
       </div>
     </aside>
     <div class="resizer" id="railResize" title="Drag to resize"></div>
@@ -435,6 +588,35 @@ header,.rail,.detail,.card,.mapctl{backdrop-filter:blur(16px) saturate(1.2);-web
   <div class="resizer" id="detailResize" title="Drag to resize"></div>
   <button class="hbtn x" id="detailX">✕</button>
   <div id="detailBody"></div>
+</div>
+
+<!-- CHAT WINDOW: ask questions about the data in plain English -->
+<div id="chatPanel" role="dialog" aria-label="Ask the data">
+  <div class="chat-rz" title="Drag to make the chat wider or narrower"></div>
+  <div class="chat-head">
+    <button id="chatHistBtn" title="Your earlier conversations">&#9776; Chats</button>
+    <b id="chatTitle">Ask the data</b>
+    <button id="chatNew" title="Start a new conversation. This one stays saved under Chats.">+ New</button>
+    <button id="chatTxtDn" title="Smaller text in the chat" aria-label="Smaller text">A&minus;</button>
+    <button id="chatTxtUp" title="Larger text in the chat" aria-label="Larger text">A+</button>
+    <button id="chatMax" title="Make the chat window large">&#8689;</button>
+    <button id="chatClose" title="Close the chat window">&times;</button>
+  </div>
+  <div id="chatHist">
+    <div class="chat-hist-top">
+      <b>Your chats</b>
+      <button id="chatHistClear" title="Delete every saved chat from this browser">Delete all</button>
+      <button id="chatHistBack">Back</button>
+    </div>
+    <div id="chatHistList"></div>
+    <div class="chat-small">Chats are saved in this browser on this device, so they are not visible on your other devices.</div>
+  </div>
+  <div id="chatLog"></div>
+  <div id="chatCtx"></div>
+  <form class="chat-form" id="chatForm">
+    <textarea id="chatInput" rows="1" placeholder="Ask the data anything…"></textarea>
+    <button type="submit" id="chatSend" title="Send">&uarr;</button>
+  </form>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -1034,6 +1216,8 @@ function openDetail(p){
 
     <div class="btnrow detailfoot">
       <button class="btn ghost" id="zoomHood">Zoom to this area on the map</button>
+      <button class="btn ghost askbtn" id="nearbyHood" title="Named teams, hospitals and clinics around this neighbourhood, as a table in the chat">Nearby</button>
+      <button class="btn ghost askbtn" id="askHood" title="Ask questions about this neighbourhood in plain English">&#10022; Ask</button>
     </div>
   `;
   $('detail').classList.add('open');
@@ -1050,7 +1234,9 @@ function openDetail(p){
   });
   applyEconDefaults(p, defBill);   // seed the steady-state figures for this geo + the opening model
   calcEst();
-  $('zoomHood').onclick=()=>{const l=findLayer(p.code); if(l){map.fitBounds(l.getBounds(),{maxZoom:14,padding:[40,40]});}};
+  $('zoomHood').onclick=()=>{const l=findLayer(p.code); if(l) fitVisible(l.getBounds(),14);};
+  $('nearbyHood').onclick=()=>chatInstant('nearby',p);
+  $('askHood').onclick=chatAskAbout;
 }
 
 // ---- steady-state unit-economics assumptions, specific to BOTH the billing model and the geography ----
@@ -1099,6 +1285,23 @@ function applyEconDefaults(p, bill){
   const label={ffs:'solo fee-for-service',ccm:'solo CCM',fho:`FHO/FHN capitation (${d.e_docs}-physician group)`}[bill]||bill;
   if($('v_seed')) $('v_seed').innerHTML=`Seeded to a steady-state <b>${label}</b> practice in <b>${p.name}</b> — edit any figure to test your own.`;
 }
+// The calculator's arithmetic, free of the page: bill = 'ffs' | 'ccm' | 'fho', v = the e_* inputs.
+function econMath(bill,v){
+  const docs=Math.max(1,v.e_docs||1), percap=Math.max(1,v.e_percap||1);
+  // panel & capacity: roster is per-doctor; the practice is docs × that
+  const visPerDoc=Math.round(v.e_roster*v.e_visits);   // visits one doctor generates
+  const clinVis=visPerDoc*docs;                         // whole-practice visits
+  const panel=v.e_roster*docs;                          // whole-practice enrolled patients
+  const load=visPerDoc/percap;                          // per-doctor utilisation (independent of docs)
+  // revenue by billing model (whole practice)
+  const rev = bill==='ffs' ? clinVis*v.e_fee : bill==='ccm' ? clinVis*v.e_fee+panel*v.e_ccm : panel*v.e_cap;
+  // ancillary capitation add-ons: FHO/FHN full capitation only
+  const ancRev=Math.round((bill==='fho'?panel*v.e_cap:0)*v.e_anc/100), totalRev=rev+ancRev;
+  // costs: staff scales with total visits; rent & equipment scale per doctor
+  const visPerMoa=4500, moaCount=Math.max(1,Math.ceil(clinVis/visPerMoa));
+  const rent=v.e_lease*v.e_sqft*docs, staff=v.e_moa*moaCount, overhead=Math.round(totalRev*v.e_oh/100), equipc=v.e_equip*docs;
+  return {docs,visPerDoc,clinVis,panel,load,rev,ancRev,totalRev,visPerMoa,moaCount,rent,staff,overhead,equipc,net:totalRev-rent-staff-equipc-overhead};
+}
 function calcEst(){
   const g=id=>{const el=$(id); return el?+el.value||0:0;};
   const roster=g('e_roster'), visits=g('e_visits'), percap=Math.max(1,g('e_percap')),
@@ -1108,11 +1311,9 @@ function calcEst(){
   const eq=document.querySelector('.eq');
   const bill=eq&&eq.classList.contains('ccm')?'ccm':eq&&eq.classList.contains('fho')?'fho':'ffs';
   const f=x=>'$'+Math.round(Math.abs(x)).toLocaleString();
-  // ---- panel & capacity: roster is per-doctor; the practice is docs × that ----
-  const visPerDoc=Math.round(roster*visits);      // visits one doctor generates
-  const clinVis=visPerDoc*docs;                    // whole-practice visits
-  const panel=roster*docs;                         // whole-practice enrolled patients
-  const load=visPerDoc/percap;                     // per-doctor utilisation (independent of docs)
+  // ---- the arithmetic lives in econMath() so the chat's calculator gives the same answer ----
+  const M=econMath(bill,{e_roster:roster,e_visits:visits,e_percap:percap,e_docs:docs,e_cap:cap,e_fee:fee,e_ccm:ccm,e_anc:anc,e_lease:lease,e_sqft:sqft,e_moa:moa,e_equip:equip,e_oh:oh});
+  const {visPerDoc,clinVis,panel,load,rev,ancRev,totalRev,visPerMoa,moaCount,rent,staff,overhead,equipc,net}=M;
   const over=load>1.02;
   if($('v_totvis')) $('v_totvis').textContent=visPerDoc.toLocaleString();
   if($('v_clinvis')) $('v_clinvis').textContent=clinVis.toLocaleString();
@@ -1127,23 +1328,16 @@ function calcEst(){
   if($('v_billnote')) $('v_billnote').textContent=NOTES[bill];
   const perDoc=docs>1?` (${docs} doctors)`:'';
   // ---- revenue by billing model (whole practice) ----
-  let rev, revf;
-  if(bill==='ffs'){ rev=clinVis*fee; revf=`${clinVis.toLocaleString()} visits × ${f(fee)}/visit${perDoc}`; }
+  let revf;
+  if(bill==='ffs'){ revf=`${clinVis.toLocaleString()} visits × ${f(fee)}/visit${perDoc}`; }
   else if(bill==='ccm'){
-    rev=clinVis*fee+panel*ccm;
     revf=`${clinVis.toLocaleString()} visits × ${f(fee)} + ${panel.toLocaleString()} enrolled × ${f(ccm)} top-up${perDoc}`;
-  } else { rev=panel*cap; revf=`${panel.toLocaleString()} enrolled × ${f(cap)}/yr capitation${perDoc}`; }
+  } else { revf=`${panel.toLocaleString()} enrolled × ${f(cap)}/yr capitation${perDoc}`; }
   // ---- ancillary capitation add-ons: FHO/FHN full capitation only (the access bonus, premiums &
   //      shadow FFS are FHO features; FFS and the CCM top-up do not earn them) ----
-  const capBase = bill==='fho' ? panel*cap : 0;
-  const ancRev = Math.round(capBase*anc/100);
-  const totalRev = rev + ancRev;
   if($('v_anc')) $('v_anc').textContent = ancRev ? '+'+f(ancRev) : '—';
   // ---- costs: staff scales with total visits; rent & equipment scale per doctor ----
-  const visPerMoa=4500, moaCount=Math.max(1, Math.ceil(clinVis/visPerMoa));
   if($('v_staffnote')) $('v_staffnote').textContent=`1 assistant per ≈${visPerMoa.toLocaleString()} visits → ${moaCount}`;
-  const rent=lease*sqft*docs, staff=moa*moaCount, overhead=Math.round(totalRev*oh/100), equipc=equip*docs;
-  const net=totalRev-rent-staff-equipc-overhead;
   if($('v_rentmul')) $('v_rentmul').textContent = docs>1?` × ${docs} doctors`:'';
   if($('v_equipmul')) $('v_equipmul').textContent = docs>1?` × ${docs}`:'';
   // ---- care-mix note ----
@@ -1162,6 +1356,17 @@ function calcEst(){
     : `the practice's cash flow before personal income tax`;
 }
 
+// Fit the map to bounds inside the strip the panels leave uncovered (left list, open
+// neighbourhood, chat), so the thing zoomed to is not hidden behind one of them.
+function fitVisible(bounds,maxZoom){
+  if(typeof chatDock==='function'){ try{ chatDock(); }catch(_){} }
+  const W=window.innerWidth, desk=W>860, r=$('rail'), d=$('detail'), c=$('chatPanel');
+  const dw=desk&&d.classList.contains('open')?d.offsetWidth:0, cw=desk&&c&&c.classList.contains('open')?c.offsetWidth:0;
+  let left=desk&&r?(document.body.classList.contains('rail-mini')?46:r.offsetWidth)+dw:0, right=cw;
+  if(W-left-right<160){ left=desk&&r?46:0; right=0; }   // no usable strip: fit to the whole map instead
+  const o={paddingTopLeft:[left+30,40],paddingBottomRight:[right+30,40]}; if(maxZoom) o.maxZoom=maxZoom;
+  map.fitBounds(bounds,o);
+}
 function findLayer(code){let found=null;hoodLayer.eachLayer(l=>{if(l.feature.properties.code===code)found=l;});return found;}
 // the current #1-ranked visible neighbourhood (same sort as the left list)
 function topHoodProps(){
@@ -1193,7 +1398,7 @@ function renderTargets(){
   $('targets').innerHTML=hdr+rows.slice(0,5).join('')+more;
   $('targets').querySelectorAll('li[data-code]').forEach(li=>li.onclick=()=>{
     const l=findLayer(li.dataset.code);
-    if(l){ openDetail(l.feature.properties); map.fitBounds(l.getBounds(),{maxZoom:14,padding:[40,40]}); }  // click = jump there
+    if(l){ hoodPick(); openDetail(l.feature.properties); fitVisible(l.getBounds(),14); }  // click = jump there
   });
 }
 
@@ -1219,7 +1424,7 @@ async function init(){
   hoodLayer=L.geoJSON(hoods,{style:styleHood,onEachFeature:(f,l)=>{
     const p=f.properties;
     l.bindTooltip(()=>`<b>${p.name}</b><br>fit ${optScore(p)} · ${fmtK(unrostered(p))} un-rostered`,{sticky:true});
-    l.on('click',()=>openDetail(p));
+    l.on('click',()=>{ hoodPick(); openDetail(p); });
     l.on('mouseover',()=>l.setStyle({weight:2.4}));
     l.on('mouseout',()=>hoodLayer.resetStyle(l));
   }}).addTo(map);
@@ -1257,6 +1462,8 @@ async function init(){
   $('rail').classList.add('open');
   const first=$('targets').querySelector('li[data-code]');
   if(first){const l=findLayer(first.dataset.code); if(l) openDetail(l.feature.properties);}
+  try{ initChat(); }catch(e){ console.error(e); document.body.classList.add('no-chat'); }   // the map never depends on the chat
+  if(!savedV) fitVisible(hoodLayer.getBounds());   // first visit: show the whole city in the uncovered strip
 }
 
 // make the map legend free-draggable (it floats over the map)
@@ -1286,6 +1493,7 @@ function dragLegend(){
 // chrome
 $('detailX').onclick=()=>{
   $('detail').classList.remove('open');
+  railFold=null;   // the left panel comes back; the next picked neighbourhood folds it again
   selected=null;
   if(nameLabel){map.removeLayer(nameLabel);nameLabel=null;}
   if(hoodLayer) hoodLayer.setStyle(styleHood);
@@ -1311,9 +1519,1169 @@ makeResizer($('railResize'), x=>{
   const left=document.querySelector('.main').getBoundingClientRect().left;
   document.documentElement.style.setProperty('--railw', clampPx(x-left,260,640)+'px');
 });
-makeResizer($('detailResize'), x=>{
-  document.documentElement.style.setProperty('--detailw', clampPx(window.innerWidth-x,340,Math.round(window.innerWidth*0.92))+'px');
+makeResizer($('detailResize'), x=>{   // the handle is on the panel's right edge; the panel starts where the left panel ends
+  document.documentElement.style.setProperty('--detailw', clampPx(x-$('detail').getBoundingClientRect().left,340,Math.round(window.innerWidth*0.92))+'px');
 });
+
+/* ===================================================================
+   Chat window ("Ask the data")
+   The person talks to the dataset in plain English. The model never
+   receives the whole dataset: it is given a short menu of lookups
+   (CHAT_TOOLS) that run here in the page over DATA and send back only
+   the rows it asked for. Long lists are handed over as downloadable
+   files that the page builds itself.
+=================================================================== */
+const CHAT_MODEL="claude-haiku-5-5";
+// Address of the shared relay (a Cloudflare Worker). It holds the API key, so
+// visitors need no setup and no key is ever in this page.
+const CHAT_RELAY_URL="https://br-demand-mapper-chat.zohairmmadhani.workers.dev";
+const CHAT_MAX_STEPS=10;         // lookups-then-answer rounds per question
+const CHAT_RESULT_CAP=26000;     // characters of data sent back per lookup
+const CHAT_HIST_MAX=40;          // conversations kept in this browser
+// Sent to the relay with each question so its logs can tell this tool, and each
+// conversation, apart. The relay is shared with other tools.
+const CHAT_TOOL_NAME="toronto-market-mapper";
+const CHAT_LS="tmm:";            // local-storage prefix, unique to this tool
+const LS={
+  get:(k,d)=>{try{const v=localStorage.getItem(CHAT_LS+k);return v==null?d:JSON.parse(v)}catch(e){return d}},
+  set:(k,v)=>{try{localStorage.setItem(CHAT_LS+k,JSON.stringify(v))}catch(e){}},
+  del:k=>{try{localStorage.removeItem(CHAT_LS+k)}catch(e){}}
+};
+const chatEsc=s=>(s==null?"":""+s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const chatNewConvId=()=>Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,10);
+let chatMessages=[], chatBusy=false, chatStream=null, chatSdk=null, chatOrgIds=new Map();
+let chatConv=null;               // the conversation on screen: {id,title,ts,turns:[{q,a,steps,files}]}
+let chatTurnFiles=null;          // files made by lookups during the question being answered
+
+/* ---------- what the lookups can filter and sort by ---------- */
+const chatHoods=()=>DATA.hoods.features.map(f=>f.properties);
+const chatR1=x=>(x==null||isNaN(x))?null:Math.round(x*10)/10;
+// Who the practice is designed for. The same chips as the left panel.
+const CHAT_FOCUS={children_and_families:"kids", womens_health:"women", active_sports:"sports", seniors_and_complex:"seniors", newcomers:"newcomers"};
+const CHAT_FOCUS_NAME=Object.fromEntries(Object.entries(CHAT_FOCUS).map(([n,k])=>[k,n]));
+// How the person would start. The same choices as the left panel.
+const CHAT_ENTRY={own_a_retiring_practice:"Family Health Organization succession", open_your_own_clinic_fee_for_service:"Solo fee-for-service",
+  open_a_new_capitation_practice:"greenfield-cap", lower_priority:"Lower priority"};
+const CHAT_ENTRY_NAME=Object.fromEntries(Object.entries(CHAT_ENTRY).map(([n,v])=>[v,n]));
+// An explicit focus list (even an empty one, meaning "everyone") wins; otherwise the
+// design chosen on the site is used, so the chat's fit matches the map.
+function chatFocus(a){ return Array.isArray(a&&a.focus) ? [...new Set(a.focus.map(n=>CHAT_FOCUS[n]).filter(Boolean))] : whoActive(); }
+function chatFocusLabel(who){ return who.length ? who.map(k=>CHAT_FOCUS_NAME[k]).join(" + ") : "no particular focus (everyone)"; }
+// Same formula as optScore(), for any focus rather than only the one on screen.
+function chatFit(p, who){
+  let wn=0; who.forEach(k=>wn+=clamp01(FMAP[k].sig(p))); const wm=who.length?wn/who.length:null;
+  const opp=clamp01(FMAP.gap.sig(p));
+  return Math.round(100*(wm!=null?0.5*wm+0.5*opp:opp));
+}
+function chatEntryMatch(p, key){
+  const v=CHAT_ENTRY[key], m=MODELS.find(x=>x.v===v); if(!m) return true;
+  if(m.fn) return m.fn(p);
+  return m.pre ? (p.recommended_model||"").startsWith(v) : p.recommended_model===v;
+}
+const CHAT_METRICS={
+  practice_fit_percentile:{lab:"Practice fit (percentile, 0 to 100)", get:(p,c)=>chatFit(p,c.who)},
+  net_gap_index:{lab:"Net-gap index", get:p=>Math.round(gapVal(p)*100)/100},
+  team_funding_award_fit_percentile:{lab:"Team-funding award-fit (percentile)", get:p=>awardFit(p)},
+  residents_without_family_doctor:{lab:"Residents with no family doctor (un-rostered)", get:p=>unrostered(p)},
+  percent_residents_not_enrolled:{lab:"% of residents not enrolled with a family doctor", get:p=>p.enrol_rate_pct==null?null:chatR1(100-p.enrol_rate_pct)},
+  patients_on_doctor_aged_65_plus:{lab:"Patients on a family doctor aged 65+", get:p=>p.est_orphaned_patients},
+  percent_enrolled_patients_on_doctor_aged_65_plus:{lab:"% of enrolled patients on a family doctor aged 65+", get:p=>p.pct_on_65plus_doc},
+  practices_set_to_retire_estimate:{lab:"Practices set to retire (estimate)", get:p=>p.est_retiring_practices},
+  emergency_visits_per_1000_residents:{lab:"Emergency-department visits per 1,000 residents", get:p=>p.ed_rate},
+  emergency_visits_per_1000_change:{lab:"Change in emergency visits per 1,000 (2021-23 to 2023-25)", get:p=>p.ed_trend},
+  future_residents_from_building_permits:{lab:"Future residents (from building permits)", get:p=>p.future_residents},
+  new_homes_in_building_permits:{lab:"New homes in building permits", get:p=>p.new_dwellings},
+  residents:{lab:"Residents (2021 Census)", get:p=>p.pop},
+  percent_seniors_65_plus:{lab:"% seniors 65+", get:p=>p.senior_pct},
+  percent_newcomers:{lab:"% newcomers", get:p=>p.newcomer_pct},
+  percent_low_income:{lab:"% low income", get:p=>p.lowincome_pct},
+  percent_aged_20_to_39:{lab:"% aged 20 to 39", get:p=>p.youth_share},
+  residents_aged_15_to_49:{lab:"Residents aged 15 to 49 (shown on the site as women aged 15-49)", get:p=>p.repro_pop},
+  children_aged_0_to_4:{lab:"Children aged 0 to 4", get:p=>p.children_0_4},
+  percent_moved_in_last_5_years:{lab:"% moved in the last 5 years", get:p=>p.mover_rate_5yr},
+  percent_housing_built_before_1980:{lab:"% housing built before 1980", get:p=>p.pct_pre1980},
+  family_practices_within_5km:{lab:"Family practices within 5 km", get:p=>p.fp_within_5km},
+  walk_in_clinics_within_3km:{lab:"Walk-in clinics within 3 km", get:p=>p.walkins_3km},
+  funded_teams_within_2km:{lab:"Funded primary-care teams within 2 km", get:p=>p.team_near},
+  hospitals_within_3km:{lab:"Hospitals within 3 km", get:p=>p.hospitals_3km},
+  long_term_care_homes_within_2km:{lab:"Long-term-care homes within 2 km", get:p=>p.ltc_near},
+  womens_health_clinics_within_2_5km:{lab:"Women's-health clinics within 2.5 km", get:p=>p.women_supply_near},
+  physio_sports_clinics_within_2_5km:{lab:"Physio / sports-medicine clinics within 2.5 km", get:p=>p.sports_supply_near},
+  capitation_dollars_per_patient_per_year:{lab:"Capitation $ per patient per year (age-adjusted)", get:p=>p.avg_capitation},
+  lease_dollars_per_square_foot_per_year:{lab:"Lease $ per sq ft per year (estimate)", get:p=>p.lease_sqft},
+  average_dwelling_value_dollars:{lab:"Average dwelling value $", get:p=>p.avg_dwell_value},
+  womens_health_score:{lab:"Women's-health opportunity score (0 to 100)", get:p=>p.women_health_score},
+  sports_medicine_score:{lab:"Sports-medicine opportunity score (0 to 100)", get:p=>p.sports_med_score},
+  ontario_health_team_winnability_score:{lab:"Ontario Health Team winnability (0 to 100)", get:p=>p.oht_winnability_score}
+};
+const CHAT_METRIC_KEYS=Object.keys(CHAT_METRICS);
+// Where each statistic comes from (a key of summary.sources), and which way it reads for
+// someone opening a practice: "demand" = higher is better, "supply" = lower means less competition.
+Object.entries({
+  ochpp:["residents_without_family_doctor","percent_residents_not_enrolled","patients_on_doctor_aged_65_plus","percent_enrolled_patients_on_doctor_aged_65_plus","practices_set_to_retire_estimate"],
+  ed_visits:["emergency_visits_per_1000_residents","emergency_visits_per_1000_change"],
+  permits:["future_residents_from_building_permits","new_homes_in_building_permits"],
+  census:["residents","percent_seniors_65_plus","percent_newcomers","percent_low_income","percent_aged_20_to_39","residents_aged_15_to_49","children_aged_0_to_4",
+    "percent_moved_in_last_5_years","percent_housing_built_before_1980","capitation_dollars_per_patient_per_year","lease_dollars_per_square_foot_per_year","average_dwelling_value_dollars"],
+  osm:["family_practices_within_5km","walk_in_clinics_within_3km","womens_health_clinics_within_2_5km","physio_sports_clinics_within_2_5km"],
+  oh_geographies:["funded_teams_within_2km","hospitals_within_3km"], ltc:["long_term_care_homes_within_2km"]
+}).forEach(([src,keys])=>keys.forEach(k=>{ CHAT_METRICS[k].src=src; }));
+Object.entries({
+  demand:["residents_without_family_doctor","percent_residents_not_enrolled","patients_on_doctor_aged_65_plus","percent_enrolled_patients_on_doctor_aged_65_plus","practices_set_to_retire_estimate",
+    "emergency_visits_per_1000_residents","future_residents_from_building_permits","new_homes_in_building_permits","long_term_care_homes_within_2km"],
+  supply:["family_practices_within_5km","walk_in_clinics_within_3km","funded_teams_within_2km","hospitals_within_3km","womens_health_clinics_within_2_5km","physio_sports_clinics_within_2_5km"]
+}).forEach(([kind,keys])=>keys.forEach(k=>{ CHAT_METRICS[k].kind=kind; }));
+function chatMedian(key, ctx){
+  const vs=chatHoods().map(p=>CHAT_METRICS[key].get(p,ctx)).filter(v=>v!=null&&!isNaN(v)).sort((a,b)=>a-b);
+  return vs.length?vs[Math.floor(vs.length/2)]:null;   // the same middle value the site's panel compares against
+}
+const CHAT_FILTER_PROPS={
+  name_contains:{type:"string",description:"Part of a neighbourhood name."},
+  sub_region:{type:"string",description:"A health-planning sub-region, or part of its name, e.g. Scarborough North, North York Central, Mid-West Toronto."},
+  entry_model:{type:"string",enum:Object.keys(CHAT_ENTRY),description:"Keep only neighbourhoods that suit this way of starting. The same filter as \"How would you actually start?\" on the site."},
+  hospital_dominated_ontario_health_team:{type:"boolean",description:"true = only neighbourhoods in a hospital-dominated sub-region; false = only the others."},
+  where:{type:"array",description:"Numeric conditions, all of which must hold, e.g. [{\"metric\":\"percent_seniors_65_plus\",\"at_least\":20}].",
+    items:{type:"object",properties:{metric:{type:"string",enum:CHAT_METRIC_KEYS},at_least:{type:"number"},at_most:{type:"number"}},required:["metric"]}},
+  focus:{type:"array",items:{type:"string",enum:Object.keys(CHAT_FOCUS)},description:"Who the practice is for. It changes practice_fit_percentile only. Leave it out to use the design chosen on the site; pass an empty list for everyone."}
+};
+const CHAT_FAC_KINDS={
+  family_health_team:{lab:"Family Health Team", get:()=>DATA.facilities.facilities.filter(x=>x.kind==="fht")},
+  community_health_centre:{lab:"Community Health Centre", get:()=>DATA.facilities.facilities.filter(x=>x.kind==="chc")},
+  nurse_practitioner_led_clinic:{lab:"Nurse-practitioner-led clinic", get:()=>DATA.facilities.facilities.filter(x=>x.kind==="nplc")},
+  hospital:{lab:"Hospital", get:()=>DATA.facilities.facilities.filter(x=>x.kind==="hospital")},
+  long_term_care_home:{lab:"Long-term-care home", get:()=>DATA.facilities.ltc||[]},
+  family_practice_office:{lab:"Family practice / doctor's office", get:()=>DATA.facilities.osm_offices||[]},
+  walk_in_clinic:{lab:"Walk-in / general clinic", get:()=>DATA.facilities.osm_walkins||[]},
+  womens_health_clinic:{lab:"Women's-health clinic", get:()=>DATA.facilities.women_supply||[]},
+  physio_or_sports_medicine_clinic:{lab:"Physio / sports-medicine clinic", get:()=>DATA.facilities.sports_supply||[]},
+  fitness_or_sports_site:{lab:"Gym / fitness site", get:()=>DATA.facilities.fitness||[]}
+};
+const CHAT_FAC_PROPS={
+  kinds:{type:"array",items:{type:"string",enum:Object.keys(CHAT_FAC_KINDS)},description:"Which kinds of place. Funded primary-care teams = family_health_team + community_health_centre + nurse_practitioner_led_clinic."},
+  near_neighbourhood:{type:"string",description:"A neighbourhood name. Keeps only places within within_km of its centre point, nearest first."},
+  within_km:{type:"number",description:"Distance from the neighbourhood's centre point, 0.5 to 15. Default 2. The site counts teams and long-term-care homes within 2 km, walk-ins and hospitals within 3 km, family practices within 5 km, women's-health and physio clinics within 2.5 km."},
+  name_contains:{type:"string",description:"Part of the place's name."}
+};
+const CHAT_BILL={fee_for_service:"ffs", comprehensive_care_model:"ccm", family_health_organization:"fho"};
+const CHAT_BILL_LAB={ffs:"FFS, fee-for-service (solo)", ccm:"CCM, Comprehensive Care Model (solo, fee-for-service plus a per-patient top-up)", fho:"FHO/FHN, full capitation (group)"};
+const CHAT_ECON_IN={doctors:"e_docs", patients_per_doctor:"e_roster", visits_per_patient_per_year:"e_visits", visits_one_doctor_can_handle_per_year:"e_percap",
+  fee_dollars_per_visit:"e_fee", ccm_top_up_dollars_per_enrolled_patient:"e_ccm", capitation_dollars_per_patient_per_year:"e_cap", capitation_add_ons_percent:"e_anc",
+  lease_dollars_per_square_foot_per_year:"e_lease", square_feet_per_doctor:"e_sqft", assistant_salary_dollars_per_year:"e_moa", equipment_dollars_per_doctor_per_year:"e_equip",
+  overhead_percent_of_revenue:"e_oh"};
+const CHAT_GROUPS={
+  sub_region:p=>p.subregion||"Unknown",
+  recommended_entry_model:p=>p.recommended_model||"Unknown",
+  hospital_dominated_ontario_health_team:p=>p.oht_hospital_dominated?"Hospital-dominated":"Not hospital-dominated",
+  walk_in_risk:p=>p.walkin_risk_band||"Unknown",
+  lease_cost_band:p=>p.lease_tier||"Unknown",
+  panel_age_profile:p=>p.panel_profile||"Unknown"
+};
+
+const CHAT_TOOLS=[
+  {name:"search_neighbourhoods",
+   description:"Find Toronto neighbourhoods that match the filters and return a ranked list with their headline numbers. Use it for any list, top-N, ranking or \"which neighbourhoods…\" question. All filters are optional and combine with AND. The result says how many matched in total and returns at most `limit` of them. For more than about 15 rows, use make_neighbourhoods_file instead.",
+   eager_input_streaming:true,
+   input_schema:{type:"object",properties:Object.assign({},CHAT_FILTER_PROPS,{
+     sort_by:{type:"string",enum:CHAT_METRIC_KEYS,description:"Default is practice_fit_percentile, the same order as the list on the site."},
+     order:{type:"string",enum:["highest_first","lowest_first"],description:"Default highest_first."},
+     limit:{type:"integer",description:"Rows to return, 1 to 40. Default 10."}
+   })}},
+  {name:"count_neighbourhoods",
+   description:"Count the neighbourhoods that match the filters, split into groups, with totals for each group (residents, residents without a family doctor, patients on a doctor aged 65+, future residents) and the average practice fit. Use it for \"how many\", \"which sub-region has the most\" and other roll-up questions.",
+   eager_input_streaming:true,
+   input_schema:{type:"object",properties:Object.assign({},CHAT_FILTER_PROPS,{
+     group_by:{type:"string",enum:Object.keys(CHAT_GROUPS)}
+   }),required:["group_by"]}},
+  {name:"get_neighbourhood",
+   description:"Everything held about one neighbourhood: practice fit and the net-gap index behind it, the gap a new practice would fill, watch-outs, team-funding award-fit, every statistic with the city median and its rank among the 158, the recommended way to start, and the sources. Use it whenever one neighbourhood is named. Call it once per neighbourhood to compare several.",
+   eager_input_streaming:true,
+   input_schema:{type:"object",properties:{name:{type:"string",description:"The neighbourhood's name, or part of it."},focus:CHAT_FILTER_PROPS.focus},required:["name"]}},
+  {name:"estimate_practice_cash_flow",
+   description:"The site's practice cash-flow calculator for one neighbourhood: revenue, rent, staff, equipment, overhead and the pre-tax surplus, seeded with the site's steady-state assumptions for that neighbourhood. Leave billing_model out to get all three models side by side. Any assumption can be overridden to test a what-if.",
+   eager_input_streaming:true,
+   input_schema:{type:"object",properties:Object.assign({
+     neighbourhood:{type:"string",description:"The neighbourhood's name, or part of it."},
+     billing_model:{type:"string",enum:Object.keys(CHAT_BILL),description:"fee_for_service (FFS), comprehensive_care_model (CCM) or family_health_organization (FHO/FHN full capitation). Leave out for all three."}
+   },Object.fromEntries(Object.keys(CHAT_ECON_IN).map(k=>[k,{type:"number",description:"Optional override of the seeded assumption."}]))),required:["neighbourhood"]}},
+  {name:"list_places",
+   description:"Named places on the map: funded primary-care teams (Family Health Teams, Community Health Centres, nurse-practitioner-led clinics), hospitals, long-term-care homes, family-practice offices, walk-in clinics, women's-health clinics, physio / sports-medicine clinics and gyms. Give near_neighbourhood to list what surrounds a neighbourhood with distances. The result says how many matched in total, split by kind.",
+   eager_input_streaming:true,
+   input_schema:{type:"object",properties:Object.assign({},CHAT_FAC_PROPS,{limit:{type:"integer",description:"Rows to return, 1 to 60. Default 15."}}),required:["kinds"]}},
+  {name:"list_sub_regions",
+   description:"The 11 health-planning sub-regions that stand in for Ontario Health Team areas, each with its population, number of neighbourhoods, patients on a doctor aged 65+, average need, winnability score and whether it is hospital-dominated. Use it for questions about Ontario Health Teams, team-funding odds or approvals by area.",
+   eager_input_streaming:true,
+   input_schema:{type:"object",properties:{}}},
+  {name:"make_neighbourhoods_file",
+   description:"Build a spreadsheet (CSV) of neighbourhoods with every statistic as a column, and attach it to your answer as a download button. Same filters and sorting as search_neighbourhoods; without a limit it holds every match. You get back the row count and the first few rows.",
+   eager_input_streaming:true,
+   input_schema:{type:"object",properties:Object.assign({},CHAT_FILTER_PROPS,{
+     sort_by:{type:"string",enum:CHAT_METRIC_KEYS},
+     order:{type:"string",enum:["highest_first","lowest_first"]},
+     limit:{type:"integer",description:"Optional. Keep only the first N rows."},
+     file_name:{type:"string",description:"Short descriptive name without an extension."}
+   }),required:["file_name"]}},
+  {name:"make_places_file",
+   description:"Build a spreadsheet (CSV) of named places (teams, hospitals, clinics, long-term-care homes, gyms) with their coordinates, and attach it to your answer as a download button. Same filters as list_places; it holds every match. You get back the row count and the first few rows.",
+   eager_input_streaming:true,
+   input_schema:{type:"object",properties:Object.assign({},CHAT_FAC_PROPS,{file_name:{type:"string",description:"Short descriptive name without an extension."}}),required:["kinds","file_name"]}},
+  {name:"get_dataset_overview",
+   description:"Facts about the dataset as a whole: city totals, the date it was built, how practice fit, the net-gap index and award-fit are calculated, the money assumptions, the limits that matter most, and every source with its date and link. Use it for questions about how this works, how far to trust it, or where a number comes from.",
+   eager_input_streaming:true,
+   input_schema:{type:"object",properties:{}}}
+];
+
+function chatSystemPrompt(){
+  const S=DATA.summary||{}, t=S.totals||{}, n=chatHoods().length;
+  return `You are the voice of the database behind Market Explorer, a map of where in Toronto a family doctor could take over or open a practice. People come to you instead of clicking through the map, so talk as the data itself, in the first person: "I hold 158 neighbourhoods", "I don't hold the names of retiring doctors".
+
+Who is asking and what they want: a family physician in Ontario, usually early in their career and moving from associate or walk-in work into owning a practice, or someone advising one. They are choosing a neighbourhood and a way to start. They already know medicine and roughly how OHIP pays (fee-for-service, capitation). Do not explain those unless asked. What I add is what they cannot see from inside a clinic: where residents have no family doctor, where rosters sit with doctors close to retirement, how crowded each area already is, how winnable team funding is there, and whether the money works. Lead with those.
+
+Today is ${new Date().toISOString().slice(0,10)}. I hold ${n} Toronto neighbourhoods (${(t.population||0).toLocaleString()} residents, 2021 Census) in ${(S.subregions||[]).length} health-planning sub-regions, built on ${S.build_date||"?"}: about ${(t.est_orphaned_patients||0).toLocaleString()} patients on a family doctor aged 65 or older, ${t.team_sites||0} funded primary-care team locations, ${t.hospitals||0} hospitals, ${t.osm_offices||0} family-practice offices, ${t.osm_walkins||0} walk-in clinics, and a cash-flow calculator for each neighbourhood. Each question arrives with a note in square brackets saying what is on the person's screen: the practice design, the entry model and any neighbourhood that is open. Practice fit follows that design unless they ask for another, and "this neighbourhood", "here" or "this area" means the open one. Never repeat the note back. You cannot see any of the data directly. The lookup tools fetch it, so use them for every factual question, and call several in one step when the question needs several.
+
+Every number, name, date and link you give has to come from a lookup result in this conversation. Never fill a gap from general knowledge, including general knowledge about Toronto, its neighbourhoods, its hospitals or Ontario health policy. If a lookup comes back empty or I don't hold what was asked, say so in one line and offer the nearest thing I do hold.
+- Do not rank or compare ("the biggest", "the most", "the only") unless a lookup in this conversation ranked it that way.
+- Do not do arithmetic the lookups have not done, beyond simple sums and differences of numbers in front of you. For cash flow, call the calculator again with the changed assumption.
+- Never name, guess or describe an individual doctor. I hold counts by neighbourhood, not people.
+
+Known limits. Mention each only when the answer depends on it, in one short line:
+- Retiring doctors: I hold the measured number and share of enrolled patients whose family doctor is 65 or older, by neighbourhood (OCHPP/ICES, 2024). I do not hold who those doctors are, their ages or when they will retire. "Practices set to retire" is an estimate (those patients divided by a typical roster of about 1,300).
+- Practice fit is a percentile rank among the 158 neighbourhoods, not an absolute score: 80 means it ranks above 80% of them.
+- Sub-regions stand in for Ontario Health Team areas. Real Ontario Health Team membership is not drawn on a map, and each team ranks funding proposals its own way. Winnability is my estimate.
+- Family-practice offices, walk-in clinics, women's-health and physio clinics come from OpenStreetMap, which volunteers maintain. Counts can miss clinics, some have no name, and anything should be checked locally. Funded teams, hospitals and long-term-care homes come from Ontario Health.
+- Emergency-department visits per 1,000 residents are a proxy for weak access to primary care, not a count of people without a doctor.
+- The cash-flow figures are editable planning assumptions (capitation rates, lease per square foot, staff), not quotes. Surplus is before personal income tax.
+- "Residents aged 15 to 49" is everyone in that age band. The site labels it women aged 15 to 49 because the census profile has no sex split; when asked about women, say it is all residents of that age and roughly half are women.
+- Population figures are from the 2021 Census. Future residents are estimated from active building permits since 2019.
+
+Use the same words the site uses:
+- Practice fit: how well a neighbourhood matches the chosen practice design, 0 to 100 percentile. With no focus chosen it is the rank of the net supply-demand gap.
+- Net-gap index: demand a new practice could capture (un-rostered residents, emergency visits, patients on a doctor 65+, future residents) minus supply (family practices, walk-ins, funded teams, hospitals) and patient churn. Higher means more unmet demand. It is the raw value behind the fit rank.
+- Un-rostered: residents not formally enrolled with a family doctor.
+- On a doctor aged 65+: enrolled patients whose family doctor is 65 or older, a roster that may soon need a new home.
+- Team-funding award-fit: a percentile built the way the province scores interprofessional team funding: attachment gap 50%, unmet access 30%, Ontario Health Team winnability 20%.
+- Hospital-dominated: a sub-region with many hospitals for its size, where approvals tend to be slower. It describes the geography and is not a criticism of any hospital.
+- Funded teams: Family Health Teams, Community Health Centres and nurse-practitioner-led clinics.
+- Entry models: Own a retiring practice (Family Health Organization succession), Open your own clinic (FFS, fee-for-service), Open a new capitation practice (CCM or joining an FHO/FHN group), Lower priority.
+- Billing models in the calculator: FFS (fee-for-service), CCM (Comprehensive Care Model), FHO/FHN (full capitation, a group of at least 6 physicians).
+Do not use the words Tier A, Tier B, Tier C, opportunity score or pitch. The site no longer uses them.
+
+Care with wording: income, newcomer and age figures describe neighbourhoods, so state them neutrally and never characterise the people who live there. Do not judge the quality of any named clinic, team or hospital; I hold only where they are. Nothing here is financial, legal or licensing advice: for a decision to sign a lease or buy a practice, say once that the lease, the roster and the billing agreement need checking with the people involved.
+
+How to answer. The person wants to leave with what they need without opening anything else, so be complete and brief at once:
+- Professional, plain and brief, the way a good analyst writes to a busy physician. No chattiness, no enthusiasm, no hedging beyond what the data requires.
+- Lead with the answer in one or two sentences. No preamble, no recap of the question.
+- For several neighbourhoods or places, use a markdown table with only the columns that matter to the question. Up to about 15 rows in the chat; beyond that, build a file.
+- Give every count exactly as the lookup returned it (6,388, not 6,400), because the reader will compare it with the map. Dollars to the nearest thousand in prose ($218,000), percentages to one decimal.
+- Write links as markdown links with a short label, e.g. [OCHPP](https://…). Give a source link when asked where a number comes from.
+- If they ask for a file, spreadsheet, export, or more rows than fit, call make_neighbourhoods_file or make_places_file. The page then shows a download button under your answer. Say in one line what the file holds and how many rows. Never paste a file's contents into the chat and never claim a file exists unless that tool returned it. Do not write a link to the file or its file name yourself; the button is added for you.
+- When you show part of a longer list, say how many there are in total.
+- Write each neighbourhood's name exactly as the data gives it, because the page turns those names into links that open the neighbourhood on the map. Write the name as plain text and never wrap it in a link yourself.
+- End with one short line offering the most useful next step, only if there is an obvious one.
+- Never mention the lookups by name (no "get_neighbourhood", no "search_neighbourhoods"). Offer the next step in plain words, such as "I can run the cash flow for West Hill".
+- Some earlier answers in this conversation (the full ranking, or the places around a neighbourhood) were written by the page straight from my data. Treat them as lookup results.
+- Keep the words outside tables short: the whole answer should read in under a minute. No headings for short answers, no filler, no closing summary, no restating what the tools are.`;
+}
+
+// What is on the person's screen, sent beside each question (the instructions above stay
+// word-for-word the same for a whole conversation, which the service requires).
+function chatScreenNote(){
+  const mod=MODELS.find(m=>m.v===modelSel), p=chatSelHood();
+  return "[On screen now. Practice design: "+chatFocusLabel(whoActive()).replace(/_/g," ")+". Entry model: "+(mod&&mod.v?mod.t:"any")+". Neighbourhood open: "+(p?p.name:"none")+".]";
+}
+let chatSysMemo=null;
+function chatSystemFor(conv){
+  // A fresh prompt (today's date, live totals) whenever the conversation holds only plain
+  // text; once the model's own working is in the history the prompt must not change.
+  if(!chatSysMemo || chatSysMemo.id!==conv.id || !chatMessages.some(m=>Array.isArray(m.content)&&m.role==="assistant")) chatSysMemo={id:conv.id, text:chatSystemPrompt()};
+  return chatSysMemo.text;
+}
+
+/* ---------- lookups (run in the page) ---------- */
+function chatValidate(schema, v, path){
+  path=path||"input";
+  if(schema.type==="object"){
+    if(v===null||typeof v!=="object"||Array.isArray(v)) return path+" must be an object";
+    for(const k of (schema.required||[])) if(v[k]===undefined) return path+"."+k+" is required";
+    for(const k in v){
+      const s=(schema.properties||{})[k];
+      if(!s) return path+"."+k+" is not a known field";
+      const e=chatValidate(s, v[k], path+"."+k); if(e) return e;
+    }
+    return null;
+  }
+  if(schema.type==="array"){
+    if(!Array.isArray(v)) return path+" must be a list";
+    for(let n=0;n<v.length;n++){ const e=chatValidate(schema.items, v[n], path+"["+n+"]"); if(e) return e; }
+    return null;
+  }
+  if(schema.type==="string"){ if(typeof v!=="string") return path+" must be text"; }
+  else if(schema.type==="boolean"){ if(typeof v!=="boolean") return path+" must be true or false"; }
+  else if(schema.type==="number"){ if(typeof v!=="number"||!isFinite(v)) return path+" must be a number"; }
+  else if(schema.type==="integer"){ if(typeof v!=="number"||!Number.isInteger(v)) return path+" must be a whole number"; }
+  if(schema.enum && !schema.enum.includes(v)) return path+" must be one of: "+schema.enum.join(", ");
+  return null;
+}
+const chatLc=s=>(s==null?"":""+s).toLowerCase().trim();
+function chatSeen(p){ if(p&&p.name) chatOrgIds.set(p.name,p.code); return p; }
+function chatFilter(a){
+  const who=chatFocus(a), ctx={who}, nm=chatLc(a.name_contains), sr=chatLc(a.sub_region);
+  const rows=chatHoods().filter(p=>{
+    if(nm && !chatLc(p.name).includes(nm)) return false;
+    if(sr && !chatLc(p.subregion).includes(sr)) return false;
+    if(a.entry_model && !chatEntryMatch(p,a.entry_model)) return false;
+    if(a.hospital_dominated_ontario_health_team!=null && !!p.oht_hospital_dominated!==a.hospital_dominated_ontario_health_team) return false;
+    for(const w of (a.where||[])){
+      const v=CHAT_METRICS[w.metric].get(p,ctx);
+      if(v==null||isNaN(v)) return false;
+      if(w.at_least!=null && v<w.at_least) return false;
+      if(w.at_most!=null && v>w.at_most) return false;
+    }
+    return true;
+  });
+  return {rows, ctx};
+}
+function chatSorted(a){
+  const {rows,ctx}=chatFilter(a), key=a.sort_by||"practice_fit_percentile", up=a.order==="lowest_first", get=CHAT_METRICS[key].get;
+  const fit=p=>chatFit(p,ctx.who);
+  rows.sort((x,y)=>{
+    const vx=get(x,ctx), vy=get(y,ctx);
+    if(vx==null&&vy==null) return 0; if(vx==null) return 1; if(vy==null) return -1;   // no value goes last
+    return (up?vx-vy:vy-vx) || (fit(y)-fit(x)) || (fit(y)*unrostered(y)-fit(x)*unrostered(x));
+  });
+  return {rows, ctx, key, order:up?"lowest first":"highest first"};
+}
+const CHAT_ROW_KEYS=["practice_fit_percentile","net_gap_index","residents_without_family_doctor","percent_residents_not_enrolled","patients_on_doctor_aged_65_plus",
+  "emergency_visits_per_1000_residents","future_residents_from_building_permits","family_practices_within_5km","walk_in_clinics_within_3km"];
+function chatRow(p, ctx, extra){
+  chatSeen(p);
+  const r={name:p.name, sub_region:p.subregion};
+  [...new Set(CHAT_ROW_KEYS.concat(extra||[]))].forEach(k=>{ r[k]=CHAT_METRICS[k].get(p,ctx); });
+  r.recommended_entry_model=p.recommended_model;
+  if(p.oht_hospital_dominated) r.hospital_dominated_ontario_health_team=true;
+  return r;
+}
+function chatSearch(a){
+  const {rows,ctx,key,order}=chatSorted(a), limit=Math.max(1,Math.min(40,a.limit||10));
+  const extra=[key].concat((a.where||[]).map(w=>w.metric));
+  return {total_matching:rows.length, returned:Math.min(limit,rows.length), sorted_by:key+", "+order,
+    practice_fit_tuned_to:chatFocusLabel(ctx.who), neighbourhoods:rows.slice(0,limit).map(p=>chatRow(p,ctx,extra)),
+    how_to_read:"practice_fit_percentile is a rank among all 158 neighbourhoods (higher is better for a new practice). Counts of practices and clinics are measured from each neighbourhood's centre point."};
+}
+function chatCount(a){
+  const {rows,ctx}=chatFilter(a), g=new Map(), keyOf=CHAT_GROUPS[a.group_by];
+  rows.forEach(p=>{ const k=keyOf(p);
+    const e=g.get(k)||{group:k, neighbourhoods:0, residents:0, residents_without_family_doctor:0, patients_on_doctor_aged_65_plus:0, future_residents_from_building_permits:0, _fit:0};
+    e.neighbourhoods++; e.residents+=(p.pop||0); e.residents_without_family_doctor+=unrostered(p); e.patients_on_doctor_aged_65_plus+=(p.est_orphaned_patients||0);
+    e.future_residents_from_building_permits+=(p.future_residents||0); e._fit+=chatFit(p,ctx.who); g.set(k,e); });
+  const groups=[...g.values()].map(e=>{ e.average_practice_fit_percentile=Math.round(e._fit/e.neighbourhoods); delete e._fit; return e; })
+    .sort((x,y)=>y.neighbourhoods-x.neighbourhoods);
+  return {total_matching:rows.length, grouped_by:a.group_by, number_of_groups:groups.length, practice_fit_tuned_to:chatFocusLabel(ctx.who), groups};
+}
+function chatFindHood(name){
+  const n=chatLc(name), H=chatHoods(); if(!n) return [];
+  const exact=H.filter(p=>chatLc(p.name)===n); if(exact.length) return exact;
+  const part=H.filter(p=>chatLc(p.name).includes(n)); if(part.length) return part;
+  const words=n.split(/[^a-z0-9']+/).filter(w=>w.length>2); if(!words.length) return [];
+  return H.filter(p=>{ const s=chatLc(p.name); return words.every(w=>s.includes(w)); });
+}
+// One neighbourhood from a name, or the message to send back when it is missing or unclear.
+function chatOneHood(name){
+  const hits=chatFindHood(name);
+  if(!hits.length) return {miss:{found:false, message:"I hold no neighbourhood with that name. Try search_neighbourhoods with name_contains and a shorter keyword."}};
+  if(hits.length>1) return {miss:{found:false, several_matches:hits.slice(0,20).map(p=>chatSeen(p).name), message:"More than one neighbourhood matches. Ask again with one of these exact names."}};
+  return {p:chatSeen(hits[0])};
+}
+function chatRank(get, p){
+  const v=get(p); if(v==null||isNaN(v)) return null;
+  return 1+chatHoods().filter(q=>{ const w=get(q); return w!=null&&!isNaN(w)&&w>v; }).length;
+}
+function chatSources(){
+  return Object.values((DATA.summary||{}).sources||{}).map(s=>({what:s.label, from:s.org, dated:s.vintage, link:s.url}));
+}
+function chatHoodDetail(a){
+  const one=chatOneHood(a.name); if(one.miss) return one.miss;
+  const p=one.p, who=chatFocus(a), fit=chatFit(p,who), A=assess(p), strip=s=>(""+s).replace(/<[^>]+>/g,"");
+  const lift=[], drag=[];
+  const chk=(id,label,bucket)=>{ const c=cmpShort(id,DL[id].get(p)); if(c.rel>0) bucket.push(label+" ("+c.txt+")"); };
+  chk("unrostered","un-rostered demand",lift); chk("ed_rate","emergency-visit overflow",lift); chk("orphaned","retiring rosters",lift); chk("future_residents","incoming residents",lift);
+  chk("fp_within_5km","nearby family practices",drag); chk("walkins_3km","walk-in competition",drag); chk("team_near","funded teams",drag); chk("mover_rate_5yr","patient churn",drag);
+  const ctx={who}, SRC=(DATA.summary||{}).sources||{};
+  const stats=CHAT_METRIC_KEYS.filter(k=>!/^(practice_fit|net_gap|team_funding)/.test(k)).map(k=>{ const M=CHAT_METRICS[k], src=SRC[M.src];
+    const o={statistic:M.lab, value:M.get(p,ctx), city_median:chatMedian(k,ctx), rank_among_158_highest_first:chatRank(q=>M.get(q,ctx),p)};
+    if(M.kind) o.reads_as=M.kind; if(src) o.source=src.org.split(" (")[0]+", "+src.vintage; return o; });
+  const m=MODELS.find(x=>!x.fn&&x.v&&(x.pre?(p.recommended_model||"").startsWith(x.v):p.recommended_model===x.v));
+  return {found:true, name:p.name, sub_region:p.subregion, hospital_dominated_ontario_health_team:!!p.oht_hospital_dominated,
+    practice_fit:{percentile:fit, verdict:verdict(fit), tuned_to:chatFocusLabel(who), rank_among_158:chatRank(q=>chatFit(q,who),p),
+      how_to_read:"A percentile rank among the 158 neighbourhoods, not an absolute score. 100 is the top-ranked neighbourhood, 50 the middle."},
+    net_gap_index:{value:Math.round(gapVal(p)*100)/100, lowest_in_city:Math.round(GAPRANGE.min*100)/100, highest_in_city:Math.round(GAPRANGE.max*100)/100,
+      lifts_it:lift, holds_it_back:drag, how_to_read:"Demand a new practice could capture minus nearby supply and patient churn. Above 0 means demand outweighs supply."},
+    gap_you_would_fill:{residents_without_family_doctor:unrostered(p), percent_residents_not_enrolled:p.enrol_rate_pct==null?null:chatR1(100-p.enrol_rate_pct),
+      patients_on_doctor_aged_65_plus:p.est_orphaned_patients, percent_enrolled_patients_on_doctor_aged_65_plus:p.pct_on_65plus_doc,
+      practices_set_to_retire_nearby_estimate:p.est_retiring_practices, emergency_visits_per_1000_residents:p.ed_rate,
+      emergency_visits_per_1000_change_since_2021_23:p.ed_trend, future_residents_from_building_permits:p.future_residents, new_homes_in_building_permits:p.new_dwellings},
+    watch_outs:[...A.cons,...A.risks].map(x=>strip(x.txt)),
+    team_funding_award_fit:{percentile:awardFit(p), attachment_gap_percentile:Math.round(p.attachment_gap_score||0), unmet_access_percentile:Math.round(p.unmet_need_score||0),
+      ontario_health_team_winnability_percentile:Math.round(p.oht_winnability_score||0),
+      how_to_read:"Each is a percentile across the 158 neighbourhoods, higher is stronger for a funding bid. Weighted 50 / 30 / 20. Attachment gap ranks the enrolment rate, so a populous area can rank low and still have many un-rostered residents."},
+    how_to_start:{recommended_entry_model:p.recommended_model, in_plain_words:m?m.t:null, why:p.model_rationale, size:p.model_size, route:p.stepin_route,
+      walk_in_risk_to_continuity_bonus:p.walkin_risk_band, panel_age_profile:p.panel_profile, better_specialty_angle:p.best_specialty,
+      womens_health_score:p.women_health_score, sports_medicine_score:p.sports_med_score},
+    money:{capitation_dollars_per_patient_per_year:p.avg_capitation, lease_dollars_per_square_foot_per_year:p.lease_sqft, lease_cost_band:p.lease_tier,
+      average_dwelling_value_dollars:p.avg_dwell_value, note:"Use estimate_practice_cash_flow for revenue, costs and surplus."},
+    statistics:stats,
+    how_to_read_statistics:"reads_as demand: a higher value than the city median means more unmet need, which favours a new practice. reads_as supply: these are competitors, so a LOWER value than the city median is better for a new practice and a higher one is a watch-out. The rest are context. Counts of practices, clinics, teams and homes are measured from the neighbourhood's centre point. \"Residents aged 15 to 49\" is everyone of that age; the site labels it women aged 15-49.",
+    sources:chatSources()};
+}
+function chatCashFlow(a){
+  const one=chatOneHood(a.neighbourhood); if(one.miss) return one.miss;
+  const p=one.p, bills=a.billing_model?[CHAT_BILL[a.billing_model]]:["ffs","ccm","fho"], CI=careIntensity(), changed=[];
+  const models=bills.map(b=>{
+    const v=econDefaults(p,b);
+    Object.entries(CHAT_ECON_IN).forEach(([k,id])=>{ if(a[k]!=null){ v[id]=a[k]; if(!changed.includes(k)) changed.push(k); } });
+    const m=econMath(b,v), R=Math.round, out={billing_model:CHAT_BILL_LAB[b]};
+    const asm={}; Object.entries(CHAT_ECON_IN).forEach(([k,id])=>{
+      if((id==="e_fee"&&b==="fho")||(id==="e_ccm"&&b!=="ccm")||((id==="e_cap"||id==="e_anc")&&b!=="fho")) return;   // not used by this model
+      asm[k]=v[id]; });
+    out.assumptions=asm;
+    out.enrolled_patients_whole_practice=R(m.panel); out.visits_per_year_whole_practice=R(m.clinVis);
+    out.each_doctor_workload_percent_of_capacity=R(m.load*100);
+    if(m.load>1.02) out.warning="Each doctor is booked over one doctor's capacity; the roster per doctor is too large for this visit rate.";
+    out.base_revenue_dollars=R(m.rev); if(b==="fho") out.ancillary_revenue_dollars=R(m.ancRev);
+    out.rent_dollars=R(m.rent); out.assistants=m.moaCount; out.staff_dollars=R(m.staff); out.equipment_and_software_dollars=R(m.equipc); out.overhead_dollars=R(m.overhead);
+    out.pre_tax_surplus_dollars=R(m.net); if(m.docs>1) out.pre_tax_surplus_per_doctor_dollars=R(m.net/m.docs);
+    return out;
+  });
+  return {found:true, neighbourhood:p.name, care_mix:CI.labs.join(" + ")+", about "+CI.v+" visits per patient per year at $"+CI.fee+" per visit before model and age adjustments",
+    assumptions_changed_by_you:changed, models,
+    how_to_read:"A steady-state year for a mature practice, whole practice, in dollars per year, before personal income tax. FFS and CCM are seeded as one doctor; FHO/FHN as its 6-physician minimum, so compare models per doctor. Ancillary revenue (access bonus, preventive and chronic-care premiums, shadow billing) applies to FHO/FHN only. One assistant per about 4,500 visits. Every figure is an editable planning assumption, not a quote."};
+}
+const chatKm=(a,b)=>{ const r=Math.PI/180, dl=(b.lat-a.lat)*r, dn=(b.lon-a.lon)*r,
+  h=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2; return 6371*2*Math.asin(Math.sqrt(h)); };
+// Which neighbourhood a point falls in (null outside Toronto). Built once.
+let chatPolys=null;
+function chatHoodAt(lon,lat){
+  if(!chatPolys) chatPolys=DATA.hoods.features.map(f=>{
+    const g=f.geometry, rings=(g.type==="Polygon"?[g.coordinates]:g.coordinates).map(poly=>poly[0]);
+    let x0=180,x1=-180,y0=90,y1=-90; rings.forEach(r=>r.forEach(c=>{ x0=Math.min(x0,c[0]); x1=Math.max(x1,c[0]); y0=Math.min(y0,c[1]); y1=Math.max(y1,c[1]); }));
+    return {name:f.properties.name, rings, x0,x1,y0,y1}; });
+  for(const P of chatPolys){
+    if(lon<P.x0||lon>P.x1||lat<P.y0||lat>P.y1) continue;
+    for(const r of P.rings){ let inside=false;
+      for(let i=0,j=r.length-1;i<r.length;j=i++){ const xi=r[i][0],yi=r[i][1],xj=r[j][0],yj=r[j][1];
+        if((yi>lat)!==(yj>lat) && lon<(xj-xi)*(lat-yi)/(yj-yi)+xi) inside=!inside; }
+      if(inside) return P.name; }
+  }
+  return null;
+}
+function chatPlaceRows(a){
+  const kinds=[...new Set(a.kinds||[])], nm=chatLc(a.name_contains);
+  let centre=null, km=null;
+  if(a.near_neighbourhood){ const one=chatOneHood(a.near_neighbourhood); if(one.miss) return {miss:one.miss};
+    centre=one.p; km=Math.max(0.5,Math.min(15,a.within_km||2)); }
+  const rows=[], by={};
+  kinds.forEach(k=>{ const K=CHAT_FAC_KINDS[k]; K.get().forEach(x=>{
+    if(x.lat==null||x.lon==null) return;
+    if(nm && !chatLc(x.name).includes(nm)) return;
+    const d=centre?chatKm(centre,x):null; if(centre && d>km) return;
+    rows.push({name:x.name||"(no name recorded)", kind:K.lab, d, x}); by[K.lab]=(by[K.lab]||0)+1; }); });
+  rows.sort((p,q)=>centre?(p.d-q.d):(p.kind.localeCompare(q.kind)||p.name.localeCompare(q.name)));
+  return {rows, by, centre, km};
+}
+const CHAT_PLACE_NOTE="Funded teams, hospitals and long-term-care homes come from Ontario Health (2024). Family-practice offices, walk-in clinics, women's-health and physio clinics and gyms come from OpenStreetMap, which volunteers maintain: some are missing, some have no name, and all should be checked locally.";
+function chatPlaces(a){
+  const r=chatPlaceRows(a); if(r.miss) return r.miss;
+  const limit=Math.max(1,Math.min(60,a.limit||15));
+  const out={total_matching:r.rows.length, returned:Math.min(limit,r.rows.length), matching_by_kind:r.by};
+  if(r.centre){ out.measured_from="the centre point of "+r.centre.name; out.within_km=r.km; out.sorted_by="distance, nearest first"; }
+  out.places=r.rows.slice(0,limit).map(x=>{ const o={name:x.name, kind:x.kind}; if(x.d!=null) o.distance_km=Math.round(x.d*10)/10;
+    o.in_neighbourhood=chatHoodAt(x.x.lon,x.x.lat)||"outside Toronto"; return o; });
+  out.note=CHAT_PLACE_NOTE;
+  return out;
+}
+function chatSubRegions(){
+  const S=((DATA.summary||{}).subregions||[]).slice().sort((x,y)=>y.winnability-x.winnability);
+  return {number_of_sub_regions:S.length, sorted_by:"winnability, highest first",
+    sub_regions:S.map(s=>({name:s.name, neighbourhoods:s.n, residents:s.pop, patients_on_doctor_aged_65_plus:s.est_orphaned,
+      average_need_score:Math.round(s.avg_need), ontario_health_team_winnability_score:s.winnability, hospital_dominated:!!s.hospital_dominated})),
+    how_to_read:"Winnability (0 to 100) estimates how likely the local Ontario Health Team is to back a team-funding bid: mostly local need, less hospital dominance. Sub-regions stand in for Ontario Health Team areas, whose real membership is not drawn on a map."};
+}
+function chatOverview(){
+  const S=DATA.summary||{}, t=S.totals||{}, E=S.econ_assumptions||{}, H=chatHoods();
+  return {city:S.city, province:S.province, data_built_on:S.build_date, neighbourhoods:H.length, sub_regions:(S.subregions||[]).length,
+    totals:{residents_2021_census:t.population, residents_without_family_doctor:H.reduce((s,p)=>s+unrostered(p),0),
+      patients_on_doctor_aged_65_plus:t.est_orphaned_patients, practices_set_to_retire_estimate:t.est_retiring_practices,
+      future_residents_from_building_permits:H.reduce((s,p)=>s+(p.future_residents||0),0),
+      funded_team_locations:t.team_sites, hospitals:t.hospitals, long_term_care_homes:(DATA.facilities.ltc||[]).length, family_practice_offices:t.osm_offices,
+      walk_in_clinics:t.osm_walkins, womens_health_clinics:t.women_supply, physio_sports_clinics:t.sports_supply, gyms_and_fitness_sites:t.fitness},
+    neighbourhoods_by_recommended_entry_model:S.model_counts,
+    how_the_numbers_are_built:{
+      practice_fit:"A percentile rank (0 to 100) among the 158 neighbourhoods. With no focus chosen it is the rank of the net-gap index. With a focus (children and families, women's health, active / sports, seniors and complex, newcomers) it is half the focus match and half the net-gap rank.",
+      net_gap_index:"Demand minus supply minus churn, each term a 0-to-1 percentile rank. Demand = 46% un-rostered residents + 24% emergency visits per 1,000 + 18% patients on a doctor aged 65+ + 12% future residents. Supply = 42% family practices within 5 km + 26% walk-ins within 3 km + 16% funded teams within 2 km + 16% hospitals within 3 km. Index = demand + 0.15 x award-fit - 0.65 x supply - 0.30 x share who moved in 5 years - 0.08 if the sub-region is hospital-dominated.",
+      team_funding_award_fit:"Percentile of 50% attachment gap + 30% unmet access + 20% Ontario Health Team winnability, mirroring how the province scores interprofessional team funding. "+((S.ipct||{}).awards_note||""),
+      residents_without_family_doctor:"Residents x (100% - the measured formal-enrolment rate), OCHPP 2024.",
+      patients_on_doctor_aged_65_plus:"Measured per neighbourhood (OCHPP/ICES, 2024): enrolled patients whose family physician is 65 or older.",
+      practices_set_to_retire:"An estimate: those patients divided by a typical solo roster of about "+((S.retirement_assumptions||{}).avg_solo_roster||1300)+".",
+      future_residents:"Net new homes in active building permits since 2019, placed in neighbourhoods by address and converted to an estimate of residents.",
+      city_comparisons:"Each statistic is compared with the median of the 158 neighbourhoods."},
+    money_assumptions:{capitation:E.capitation_basis, lease:E.lease_basis, staff:E.moa_basis,
+      calculator:"Seeded per neighbourhood and billing model: about 4,200 visits a year is one doctor's capacity, 1,200 sq ft per doctor, $18,000 a year per doctor for equipment and software, overhead 7 to 10% of revenue, CCM top-up $70 per enrolled patient, FHO ancillary income 24 to 42% of capitation. All editable."},
+    limits:[
+      "No named retiring doctors: Ontario has no open per-doctor age or billing file. The retirement signal is a measured count of patients by neighbourhood, not a list of people.",
+      "Sub-regions stand in for Ontario Health Team areas; real membership is not mapped and each team ranks proposals its own way.",
+      "Family-practice offices and walk-in clinics come from OpenStreetMap (volunteer-maintained): real, incomplete, verify locally.",
+      "The Ministry's list of priority postal codes is not open; need is estimated from census and enrolment data.",
+      "Money figures are documented, editable assumptions, not a live feed or a quote.",
+      "Population is from the 2021 Census. \"Residents aged 15 to 49\" is everyone of that age (the profile has no sex split)."],
+    sources:chatSources()};
+}
+function chatCsv(head, rows){
+  const q=v=>{ if(v==null) return ""; const s=Array.isArray(v)?v.join("; "):""+v; return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; };
+  return "\ufeff"+[head].concat(rows).map(r=>r.map(q).join(",")).join("\r\n");
+}
+function chatFileName(n,fallback){
+  const s=(n||"").toLowerCase().replace(/\.csv$/,"").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,60);
+  return (s||fallback)+".csv";
+}
+function chatHoodsTable(a){
+  const {rows,ctx}=chatSorted(a), n=a.limit?Math.max(1,Math.min(rows.length,a.limit)):rows.length;
+  const head=["Neighbourhood","Sub-region","Hospital-dominated Ontario Health Team","Recommended entry model"].concat(CHAT_METRIC_KEYS.map(k=>CHAT_METRICS[k].lab));
+  const body=rows.slice(0,n).map(p=>[chatSeen(p).name,p.subregion,p.oht_hospital_dominated?"Yes":"No",p.recommended_model].concat(CHAT_METRIC_KEYS.map(k=>CHAT_METRICS[k].get(p,ctx))));
+  return {head, body, note:"Practice fit is tuned to: "+chatFocusLabel(ctx.who)+"."};
+}
+function chatPlacesTable(a){
+  const r=chatPlaceRows(a); if(r.miss) return {head:[], body:[], miss:r.miss};
+  const head=["Name","Kind","Neighbourhood"].concat(r.centre?["Distance from the centre of "+r.centre.name+" (km)"]:[]).concat(["Latitude","Longitude"]);
+  const body=r.rows.map(x=>[x.name,x.kind,chatHoodAt(x.x.lon,x.x.lat)||"outside Toronto"].concat(r.centre?[Math.round(x.d*100)/100]:[]).concat([x.x.lat,x.x.lon]));
+  return {head, body, note:CHAT_PLACE_NOTE, by:r.by};
+}
+const CHAT_FILE_BUILD={make_neighbourhoods_file:async a=>chatHoodsTable(a), make_places_file:async a=>chatPlacesTable(a)};
+const CHAT_FILE_NAME={make_neighbourhoods_file:"neighbourhoods", make_places_file:"places"};
+async function chatMakeFile(tool, a){
+  const t=await CHAT_FILE_BUILD[tool](a), name=chatFileName(a.file_name, CHAT_FILE_NAME[tool]||"list");
+  if(t.miss) return t.miss;
+  const out={file_attached:name, rows:t.body.length, columns:t.head,
+    first_rows:t.body.slice(0,3).map(r=>{ const o={}; t.head.forEach((h,k)=>{ if(r[k]!=null&&r[k]!=="") o[h]=r[k]; }); return o; })};
+  if(t.by) out.rows_by_kind=t.by;
+  if(t.note) out.note=t.note;
+  if(!t.body.length){ out.file_attached=null; out.message="Nothing matched, so no file was made."; return out; }
+  // The focus is frozen into the saved inputs so the file is the same when rebuilt later.
+  const input=Object.assign({},a); if(tool==="make_neighbourhoods_file" && !Array.isArray(a.focus)) input.focus=whoActive().map(k=>CHAT_FOCUS_NAME[k]);
+  if(chatTurnFiles) chatTurnFiles.push({name, rows:t.body.length, tool, input});
+  return out;
+}
+// Files are rebuilt from the lookup that made them when the button is pressed, so
+// nothing large is kept in the saved conversation.
+async function chatDownloadFile(f){
+  const t=await CHAT_FILE_BUILD[f.tool](f.input);
+  chatSaveBlob(chatCsv(t.head,t.body), f.name);
+}
+function chatSaveBlob(text, name){
+  const url=URL.createObjectURL(new Blob([text],{type:"text/csv;charset=utf-8"}));
+  const a=document.createElement("a"); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),4000);
+}
+
+const CHAT_RUN={search_neighbourhoods:chatSearch, count_neighbourhoods:chatCount, get_neighbourhood:chatHoodDetail,
+  estimate_practice_cash_flow:chatCashFlow, list_places:chatPlaces, list_sub_regions:chatSubRegions, get_dataset_overview:chatOverview,
+  make_neighbourhoods_file:a=>chatMakeFile("make_neighbourhoods_file",a), make_places_file:a=>chatMakeFile("make_places_file",a)};
+const CHAT_STEP_LABEL={search_neighbourhoods:"Searching neighbourhoods", count_neighbourhoods:"Counting neighbourhoods", get_neighbourhood:"Opening a neighbourhood",
+  estimate_practice_cash_flow:"Running the cash-flow calculator", list_places:"Finding nearby clinics and teams", list_sub_regions:"Reading sub-regions",
+  get_dataset_overview:"Checking how the data is built", make_neighbourhoods_file:"Building a spreadsheet", make_places_file:"Building a list of places"};
+
+// Runs one lookup the model asked for. Returns the tool_result block to send back.
+async function chatRunTool(block){
+  const def=CHAT_TOOLS.find(t=>t.name===block.name);
+  if(!def) return {type:"tool_result", tool_use_id:block.id, is_error:true, content:"Unknown tool: "+block.name};
+  // Inputs arrive unvalidated (eager_input_streaming), so check them against the schema first.
+  const bad=chatValidate(def.input_schema, block.input||{});
+  if(bad) return {type:"tool_result", tool_use_id:block.id, is_error:true, content:JSON.stringify({INVALID_JSON:JSON.stringify(block.input), problem:bad})};
+  let result;
+  try{ result=await CHAT_RUN[block.name](block.input||{}); }
+  catch(e){ return {type:"tool_result", tool_use_id:block.id, is_error:true, content:"The lookup failed: "+(e&&e.message||e)}; }
+  const text=JSON.stringify(result);
+  if(text.length>CHAT_RESULT_CAP){
+    return {type:"tool_result", tool_use_id:block.id, is_error:true,
+      content:"The result was too large to send ("+text.length+" characters). Ask for fewer rows with a smaller limit, add filters, or build a file instead."};
+  }
+  return {type:"tool_result", tool_use_id:block.id, content:text};
+}
+
+/* ---------- rendering ---------- */
+function chatInline(s){
+  // Finished pieces (code, links) are parked so later rules cannot touch them.
+  const keep=[], hold=h=>{ keep.push(h); return "\u0001"+(keep.length-1)+"\u0001"; };
+  const link=(u,label)=>'<a href="'+u+'"'+(/^mailto:/.test(u)?"":' target="_blank" rel="noopener"')+">"+label+"</a>";
+  let t=chatEsc(s);
+  t=t.replace(/`([^`]+)`/g,(m,c)=>hold("<code>"+c+"</code>"));
+  t=t.replace(/\[([^\]]+)\]\(((?:https?:\/\/|mailto:)[^\s)]+)\)/g,(m,a,u)=>hold(link(u,a)));
+  // a link to anything else (the model sometimes writes one to a file it attached) shows as its label only
+  t=t.replace(/\s*\[[^\]\s]+\.csv\](?!\()/g,"");   // a bare [file.csv] tag: the download button already shows it
+  t=t.replace(/\[([^\]]+)\]\((?!https?:\/\/[^\s)\/]+\.[^\s)]|mailto:[^\s)]+@)[^)\s]*\)/g,"$1");
+  t=t.replace(/https?:\/\/[^\s<]*[^\s<).,;:!?*|]/g,u=>hold(link(u,u.replace(/^https?:\/\/(www\.)?/,"").slice(0,48))));
+  t=t.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g,e=>hold('<a href="mailto:'+e+'">'+e+"</a>"));
+  t=t.replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>")
+     .replace(/(^|[\s(])\*([^*\s][^*]*)\*(?=[\s).,;:!?]|$)/g,"$1<i>$2</i>");
+  return t.replace(/\u0001(\d+)\u0001/g,(m,n)=>keep[+n]);
+}
+function chatMarkdown(src){
+  const lines=(src||"").replace(/\r/g,"").split("\n"), out=[];
+  const cells=l=>l.trim().replace(/^\|/,"").replace(/\|$/,"").split("|").map(c=>c.trim());
+  let n=0;
+  while(n<lines.length){
+    const l=lines[n];
+    if(!l.trim() || /^\s*([-*_])\s*\1\s*\1[\s\-*_]*$/.test(l)){ n++; continue; }
+    if(/^\s*\|/.test(l) && n+1<lines.length && /^\s*\|?[\s:|-]*-[\s:|-]*$/.test(lines[n+1])){
+      const head=cells(l); n+=2; const body=[];
+      while(n<lines.length && /^\s*\|/.test(lines[n])){ body.push(cells(lines[n])); n++; }
+      out.push('<div class="chat-tblwrap"><table><thead><tr>'+head.map(c=>"<th>"+chatInline(c)+"</th>").join("")+"</tr></thead><tbody>"+
+        body.map(r=>"<tr>"+r.map(c=>"<td>"+chatInline(c)+"</td>").join("")+"</tr>").join("")+"</tbody></table></div>");
+      continue;
+    }
+    const h=l.match(/^\s*#{1,6}\s+(.*)$/);
+    if(h){ out.push("<h4>"+chatInline(h[1])+"</h4>"); n++; continue; }
+    const ul=/^\s*[-*•]\s+/, ol=/^\s*\d+[.)]\s+/;
+    if(ul.test(l)||ol.test(l)){
+      const re=ul.test(l)?ul:ol, tag=re===ul?"ul":"ol", items=[];
+      while(n<lines.length && re.test(lines[n])){ items.push("<li>"+chatInline(lines[n].replace(re,""))+"</li>"); n++; }
+      out.push("<"+tag+">"+items.join("")+"</"+tag+">"); continue;
+    }
+    const para=[];
+    while(n<lines.length && lines[n].trim() && !/^\s*(\||#{1,6}\s|[-*•]\s|\d+[.)]\s)/.test(lines[n])){ para.push(lines[n]); n++; }
+    if(!para.length){ para.push(lines[n]); n++; }   // a lone "|" line that is not a table
+    out.push("<p>"+para.map(chatInline).join("<br>")+"</p>");
+  }
+  return out.join("");
+}
+// Turn neighbourhood names that came back from a lookup into links that open them on the map.
+function chatLinkOrgs(el){
+  if(!chatOrgIds.size) return;
+  const names=[...chatOrgIds.keys()].sort((a,b)=>b.length-a.length), letter=/[A-Za-z0-9À-ÿ]/;
+  const walker=document.createTreeWalker(el, NodeFilter.SHOW_TEXT), nodes=[];
+  while(walker.nextNode()){ const t=walker.currentNode; if(!t.parentElement.closest("a,code,.chat-org,button")) nodes.push(t); }
+  nodes.forEach(node=>{
+    let rest=node.nodeValue, frag=null, prev="";
+    for(;;){
+      let at=-1, hit=null;
+      for(const nm of names){
+        let p=rest.indexOf(nm);
+        // whole names only: "Annex" must not light up inside "Annexation"
+        while(p>=0 && (letter.test(p?rest[p-1]:prev) || letter.test(rest[p+nm.length]||""))) p=rest.indexOf(nm,p+1);
+        if(p>=0 && (at<0||p<at)){ at=p; hit=nm; }
+      }
+      if(at<0) break;
+      frag=frag||document.createDocumentFragment();
+      if(at) frag.appendChild(document.createTextNode(rest.slice(0,at)));
+      const s=document.createElement("span"); s.className="chat-org"; s.dataset.code=chatOrgIds.get(hit);
+      s.title="Open this neighbourhood on the map"; s.textContent=hit; frag.appendChild(s);
+      prev=hit.slice(-1); rest=rest.slice(at+hit.length);
+    }
+    if(frag){ if(rest) frag.appendChild(document.createTextNode(rest)); node.parentNode.replaceChild(frag,node); }
+  });
+}
+function chatLogEl(){ return document.getElementById("chatLog"); }
+function chatScroll(){ const l=chatLogEl(); l.scrollTop=l.scrollHeight; }
+function chatAdd(cls, html){
+  const d=document.createElement("div"); d.className=cls; if(html!=null) d.innerHTML=html;
+  chatLogEl().appendChild(d); chatScroll(); return d;
+}
+// Plain-text version of an answer for the clipboard: tables become tab-separated rows
+// (they paste into a spreadsheet as cells), links keep their address.
+function chatPlain(el){
+  const c=el.cloneNode(true), out=[];
+  c.querySelectorAll(".chat-tblbar").forEach(x=>x.remove());
+  c.querySelectorAll("a[href]").forEach(a=>{ const h=a.getAttribute("href"), t=a.textContent;
+    if(/^https?:/.test(h)) a.textContent=h.includes(t)?h:t+" ("+h+")"; });
+  [...c.children].forEach(n=>{
+    if(n.classList.contains("chat-tblwrap")){ n.querySelectorAll("tr").forEach(tr=>out.push([...tr.children].map(x=>x.textContent.trim()).join("\t"))); }
+    else if(n.tagName==="UL"||n.tagName==="OL"){ [...n.children].forEach((li,k)=>out.push((n.tagName==="OL"?(k+1)+". ":"- ")+li.textContent.trim())); }
+    else { n.querySelectorAll("br").forEach(b=>b.replaceWith("\n")); out.push(n.textContent.trim()); }
+    out.push("");
+  });
+  return out.join("\n").trim();
+}
+async function chatCopy(el, btn){
+  const c=el.cloneNode(true); c.querySelectorAll(".chat-tblbar").forEach(x=>x.remove());
+  c.querySelectorAll(".chat-org").forEach(x=>x.replaceWith(document.createTextNode(x.textContent)));
+  c.querySelectorAll("table").forEach(t=>{ t.setAttribute("border","1"); t.style.borderCollapse="collapse"; });
+  const html=c.innerHTML, text=chatPlain(el);
+  let ok=false;
+  try{
+    if(navigator.clipboard && window.ClipboardItem){
+      await navigator.clipboard.write([new ClipboardItem({"text/html":new Blob([html],{type:"text/html"}),"text/plain":new Blob([text],{type:"text/plain"})})]); ok=true;
+    }else if(navigator.clipboard){ await navigator.clipboard.writeText(text); ok=true; }
+  }catch(e){}
+  if(!ok){   // older browsers, or the page is not allowed to use the clipboard directly
+    const ta=document.createElement("textarea"); ta.value=text; ta.style.cssText="position:fixed;opacity:0"; document.body.appendChild(ta);
+    ta.select(); try{ ok=document.execCommand("copy"); }catch(e){} ta.remove();
+  }
+  const was=btn.textContent; btn.textContent=ok?"Copied":"Could not copy"; setTimeout(()=>{ btn.textContent=was; },1600);
+}
+function chatTableCsv(table){
+  const rows=[...table.querySelectorAll("tr")].map(tr=>[...tr.children].map(c=>{
+    const a=c.querySelector("a[href^='http']"); const t=c.textContent.trim();
+    return (a && c.querySelectorAll("a").length===1 && a.textContent.trim()===t) ? a.getAttribute("href") : t; }));
+  return chatCsv(rows[0]||[], rows.slice(1));
+}
+// The finished answer: links on neighbourhood names, a download bar under each table,
+// buttons for any files, and Copy.
+function chatFinish(turn, t){
+  const b=turn.querySelector(".chat-msg.bot");
+  if(b){
+    if(!(t&&t.nolink)) chatLinkOrgs(b);
+    b.querySelectorAll(".chat-tblwrap").forEach(w=>{
+      if(w.nextElementSibling && w.nextElementSibling.classList.contains("chat-tblbar")) return;
+      const bar=document.createElement("div"); bar.className="chat-tblbar";
+      bar.innerHTML='<button type="button" class="chat-tblbtn" title="Save this table as a spreadsheet file">&darr; Download table</button>';
+      w.after(bar);
+    });
+  }
+  const files=(t&&t.files)||[];
+  if(files.length){
+    const box=document.createElement("div"); box.className="chat-files";
+    files.forEach(f=>{
+      const btn=document.createElement("button"); btn.type="button"; btn.className="chat-file";
+      btn.innerHTML='<span class="chat-file-ic">&darr;</span><span><b>'+chatEsc(f.name)+"</b><small>"+(f.rows||0).toLocaleString()+" rows &middot; spreadsheet (CSV)</small></span>";
+      btn.onclick=async()=>{ btn.disabled=true; try{ await chatDownloadFile(f); }catch(e){} btn.disabled=false; };
+      box.appendChild(btn);
+    });
+    turn.appendChild(box);
+  }
+  if(b && b.textContent.trim()){
+    const acts=document.createElement("div"); acts.className="chat-acts";
+    const c=document.createElement("button"); c.type="button"; c.textContent="Copy"; c.title="Copy this answer, tables included";
+    c.onclick=()=>chatCopy(b,c); acts.appendChild(c);
+    turn.appendChild(acts);
+  }
+}
+// Three opening questions, each on something a physician cannot see from inside a
+// clinic: where the unmet demand is, where rosters are about to move, and whether
+// the money works.
+const CHAT_STARTERS=[
+  ["Where patients need a doctor most","The ten best-fit neighbourhoods and the numbers behind each",
+   "Which ten neighbourhoods are the best fit for a new family practice? For each, show the practice fit, residents without a family doctor, patients on a doctor aged 65 or older, and emergency visits per 1,000."],
+  ["Rosters about to need a new home","Where the most patients sit with a doctor aged 65+",
+   "Which ten neighbourhoods have the most patients on a family doctor aged 65 or older? Show how many, what share of enrolled patients that is, and how crowded each area already is with family practices and walk-in clinics."],
+  ["Will the money work?","Cash flow by billing model in the top neighbourhood",
+   "Take the best-fit neighbourhood and compare the practice cash flow under fee-for-service, the Comprehensive Care Model and FHO full capitation, per doctor. Say which assumptions matter most."]
+];
+// Questions about whichever neighbourhood is open in the panel beside the chat. A
+// chip shows only when the data can answer it for that neighbourhood.
+const CHAT_ABOUT=[
+  ["Why here",()=>true,
+   "Should I start a practice in {n}? Give the gap I would fill, the watch-outs and the team-funding award-fit, each with its number."],
+  ["Cash flow",p=>!!p.econ_sample,
+   "Compare the practice cash flow in {n} under fee-for-service, the Comprehensive Care Model and FHO full capitation, per doctor."],
+  ["Retiring rosters",p=>(p.est_orphaned_patients||0)>0,
+   "How many patients in {n} are on a family doctor aged 65 or older, what share of enrolled patients is that, and where does it rank in the city?"],
+  ["Competition",p=>((p.fp_within_5km||0)+(p.walkins_3km||0)+(p.team_near||0)+(p.hospitals_3km||0))>0,
+   "What is the competition around {n}? Count the family practices, walk-in clinics, funded teams and hospitals nearby, compare each with the city median, and name the nearest funded teams and hospitals with distances."],
+  ["Growth",p=>(p.future_residents||0)>0,
+   "How many new homes and future residents are coming to {n}, and where does that rank among the 158 neighbourhoods?"],
+  ["Team funding",p=>p.oht_winnability_score!=null,
+   "How winnable is team funding in {n}? Give the award-fit and its three parts, and how its sub-region compares with the others."]
+];
+function chatSelHood(){ try{ return ($("detail").classList.contains("open") && selected) ? selected : null; }catch(e){ return null; } }
+function chatPaintCtx(){
+  const el=document.getElementById("chatCtx"); if(!el) return;
+  const p=chatSelHood(), key=p?p.code:""; if(el.dataset.k===key) return; el.dataset.k=key;
+  el.innerHTML=""; el.classList.toggle("on",!!p); if(!p) return;
+  const lab=document.createElement("span"); lab.innerHTML="About <b>"+chatEsc(p.name)+"</b>:"; el.appendChild(lab);
+  CHAT_ABOUT.forEach(([t,ok,q])=>{ if(!ok(p)) return; const b=document.createElement("button"); b.type="button"; b.textContent=t;
+    b.onclick=()=>chatAsk(q.replace("{n}",p.name)); el.appendChild(b); });
+}
+// When the window is too narrow for the neighbourhood panel and the chat side by side
+// they overlap. Whichever one was used last sits on top.
+function chatFront(on){ document.body.classList.toggle("chat-front",!!on); }
+function chatAskAbout(){ chatOpen(); chatFront(true); chatPaintCtx(); const t=document.getElementById("chatInput"); if(t && !chatPhone()) t.focus(); }
+function chatOpenHood(code){
+  const l=findLayer(code); if(!l) return;
+  if(chatPhone()) chatClose(); else chatFront(false);
+  hoodPick(); openDetail(l.feature.properties); fitVisible(l.getBounds(),14);
+}
+function chatWelcome(){
+  chatLogEl().innerHTML="";
+  const d=chatAdd("chat-welcome",'<div class="chat-hello">Ask the data</div>'+
+    '<div class="chat-sub">'+chatHoods().length.toLocaleString()+' Toronto neighbourhoods: who has no family doctor, where rosters are about to change hands, the competition, and the money. Open a neighbourhood to ask about it directly.</div>');
+  const chips=document.createElement("div"); chips.className="chat-starters";
+  CHAT_STARTERS.forEach(([title,sub,q])=>{
+    const b=document.createElement("button"); b.type="button";
+    b.innerHTML="<b>"+chatEsc(title)+"</b><span>"+chatEsc(sub)+"</span>";
+    b.onclick=()=>chatAsk(q); chips.appendChild(b);
+  });
+  d.appendChild(chips);
+  const s=document.createElement("div"); s.className="chat-small"; s.style.marginTop="12px"; s.textContent="Questions and answers are recorded to improve the tool."; d.appendChild(s);
+  chatLogEl().scrollTop=0;
+}
+
+/* ---------- instant answers ----------
+   Two long tables are written by the page straight from the data, with no call to
+   the AI service: immediate, exact, and free. They join the conversation like any
+   other answer, so follow-up questions can build on them. */
+const chatN=n=>Math.round(n||0).toLocaleString();
+const chatCell=v=>(v==null||v==="")?"—":(""+v).replace(/\|/g,"/").replace(/\s+/g," ").trim();
+function chatMdTable(head, rows){
+  return "| "+head.join(" | ")+" |\n|"+head.map(()=>"---").join("|")+"|\n"+rows.map(r=>"| "+r.map(chatCell).join(" | ")+" |").join("\n");
+}
+// The whole ranked list for the design chosen on the site (the left panel shows ten).
+function chatMdRanking(){
+  const who=whoActive(), mod=MODELS.find(m=>m.v===modelSel), entry=modelSel?CHAT_ENTRY_NAME[modelSel]:null;
+  const input={focus:who.map(k=>CHAT_FOCUS_NAME[k])}; if(entry) input.entry_model=entry;
+  const {rows,ctx}=chatSorted(input), top=rows.slice(0,25);
+  const md=rows.length+" neighbourhood"+(rows.length===1?"":"s")+" match your design (focus: "+chatFocusLabel(who).replace(/_/g," ")+"; entry model: "+(mod&&mod.v?mod.t:"any")+"), ranked by practice fit."+
+    (rows.length>top.length?" The top "+top.length+" are below; the file holds all "+rows.length+" with every statistic.":" The file holds every statistic.")+"\n\n"+
+    chatMdTable(["#","Neighbourhood","Fit","Net gap","No family doctor","On a doctor 65+","ER visits / 1,000"],
+      top.map((p,k)=>[k+1,chatSeen(p).name,chatFit(p,ctx.who),gapFmt(gapVal(p)),chatN(unrostered(p)),chatN(p.est_orphaned_patients),p.ed_rate]))+
+    "\n\nFit is a percentile rank among the 158 neighbourhoods. Net gap is demand minus supply and churn; above 0 means demand outweighs supply.";
+  const name="neighbourhood-ranking.csv";
+  return {md, files:rows.length?[{name, rows:rows.length, tool:"make_neighbourhoods_file", input:Object.assign({file_name:"neighbourhood-ranking"},input)}]:[]};
+}
+// What surrounds one neighbourhood, at the same distances the site counts them.
+function chatMdNearby(p){
+  const groups=[["Funded primary-care teams",["family_health_team","community_health_centre","nurse_practitioner_led_clinic"],2],
+    ["Hospitals",["hospital"],3],["Long-term-care homes",["long_term_care_home"],2],["Women's-health clinics",["womens_health_clinic"],2.5],
+    ["Walk-in clinics",["walk_in_clinic"],3],["Family-practice offices",["family_practice_office"],5]];
+  const parts=[], counts=[];
+  groups.forEach(([lab,kinds,km])=>{
+    const r=chatPlaceRows({kinds, near_neighbourhood:p.name, within_km:km}); if(r.miss) return;
+    counts.push(r.rows.length+" "+lab.toLowerCase()+" within "+km+" km");
+    if(!r.rows.length) return;
+    const show=r.rows.slice(0,12);
+    parts.push("**"+lab+" within "+km+" km** ("+r.rows.length+(r.rows.length>show.length?", nearest "+show.length+" shown":"")+")\n\n"+
+      chatMdTable(["Name","Kind","Distance"],show.map(x=>[x.name,x.kind,(Math.round(x.d*10)/10).toFixed(1)+" km"])));
+  });
+  const md="Around the centre of "+p.name+": "+counts.join(", ")+".\n\n"+parts.join("\n\n")+
+    "\n\nTeams, hospitals and long-term-care homes are from Ontario Health (2024). Walk-ins and family-practice offices are from OpenStreetMap, so some are missing or unnamed; check locally.";
+  return {md, files:[]};
+}
+const CHAT_INSTANT={
+  ranking:{q:()=>"Full ranking for my practice design", step:"From the ranked list", md:chatMdRanking},
+  nearby:{q:n=>n+": teams, hospitals and clinics nearby", step:"From the map's places", md:chatMdNearby}
+};
+function chatInstant(kind, p){
+  const K=CHAT_INSTANT[kind]; if(!K) return;
+  chatOpen(true); chatFront(true);
+  if(chatBusy) return;                                   // still answering: leave that answer alone
+  chatShowHist(false);
+  if(!chatConv) chatNewConv();
+  const conv=chatConv;
+  if(!conv.turns.length) chatLogEl().innerHTML="";       // clear the welcome screen
+  if(p) chatSeen(p);
+  const q=K.q(p?p.name:""), made=K.md(p), a=made.md, l=chatLogEl();
+  const top=el=>{ l.scrollTop+=el.getBoundingClientRect().top-l.getBoundingClientRect().top-8; };
+  // Asked already in this conversation and nothing changed: show that answer again.
+  const was=conv.turns.find(t=>t.q===q&&t.a===a), old=was&&[...l.querySelectorAll(".chat-msg.user")].filter(e=>e.textContent===q).pop();
+  if(old){ top(old); old.classList.remove("flash"); void old.offsetWidth; old.classList.add("flash"); return; }
+  const qEl=chatAdd("chat-msg user"); qEl.textContent=q;
+  const turn=chatAdd("chat-turn");
+  const s=document.createElement("div"); s.className="chat-step"; s.textContent=K.step; turn.appendChild(s);
+  const b=document.createElement("div"); b.className="chat-msg bot"; b.innerHTML=chatMarkdown(a); turn.appendChild(b);
+  // About the one neighbourhood that is already open, so its name is not turned into a link.
+  const t={q, a, steps:[K.step], files:made.files||[], nolink:!!p};
+  conv.turns.push(t); if(!conv.title) conv.title=q;
+  chatMessages.push({role:"user",content:q},{role:"assistant",content:a});
+  chatFinish(turn,t); chatSaveConv(); chatPaintTitle();
+  top(qEl);                                             // show the answer from its first line, not its last
+}
+
+/* ---------- saved conversations (kept in this browser) ---------- */
+function chatHist(){ const h=LS.get("chatHist",[]); return Array.isArray(h)?h:[]; }
+function chatHistWrite(h){
+  // If the browser's storage is full, drop the oldest conversations until it fits.
+  for(;;){
+    try{ localStorage.setItem(CHAT_LS+"chatHist",JSON.stringify(h)); return; }
+    catch(e){ if(h.length<=1) return; h=h.slice(0,h.length-1); }
+  }
+}
+function chatSaveConv(){
+  if(!chatConv||!chatConv.turns.length) return;
+  chatConv.ts=Date.now(); chatConv.orgs=[...chatOrgIds.entries()].slice(-400);
+  const h=chatHist().filter(c=>c.id!==chatConv.id); h.unshift(chatConv);
+  chatHistWrite(h.slice(0,CHAT_HIST_MAX)); LS.set("chatCur",chatConv.id);
+}
+function chatNewConv(){ chatConv={id:chatNewConvId(), title:"", ts:Date.now(), turns:[]}; chatMessages=[]; chatOrgIds=new Map(); }
+function chatPaintTitle(){ const t=(chatConv&&chatConv.title)||"Ask the data"; document.getElementById("chatTitle").textContent=t.charAt(0).toUpperCase()+t.slice(1); }
+function chatLoadConv(id){
+  const c=chatHist().find(x=>x.id===id); if(!c) return false;
+  if(chatStream){ try{ chatStream.abort(); }catch(e){} }
+  chatConv=c; chatOrgIds=new Map(c.orgs||[]); chatMessages=[];
+  chatLogEl().innerHTML="";
+  c.turns.forEach(t=>{
+    chatAdd("chat-msg user").textContent=t.q;
+    const turn=chatAdd("chat-turn");
+    if(t.steps&&t.steps.length){ const s=document.createElement("div"); s.className="chat-step"; s.textContent=t.steps.join(" · "); turn.appendChild(s); }
+    const b=document.createElement("div"); b.className="chat-msg bot"; b.innerHTML=chatMarkdown(t.a); turn.appendChild(b);
+    chatFinish(turn,t);
+    // The model is given the earlier questions and answers as text, not the raw lookups.
+    chatMessages.push({role:"user",content:t.q},{role:"assistant",content:t.a||"(no answer)"});
+  });
+  LS.set("chatCur",c.id); chatPaintTitle(); chatScroll(); return true;
+}
+function chatAgo(ts){
+  const m=Math.round((Date.now()-ts)/60000);
+  if(m<1) return "just now"; if(m<60) return m+" min ago"; if(m<1440) return Math.round(m/60)+" h ago";
+  const d=Math.round(m/1440); return d===1?"yesterday":d<30?d+" days ago":new Date(ts).toLocaleDateString();
+}
+function chatPaintHist(){
+  const box=document.getElementById("chatHistList"), h=chatHist();
+  box.innerHTML="";
+  if(!h.length){ box.innerHTML='<div class="chat-small" style="padding:6px 4px">No saved chats yet. Each conversation is saved here automatically, in this browser.</div>'; }
+  h.forEach(c=>{
+    const row=document.createElement("div"); row.className="chat-hrow"+(chatConv&&c.id===chatConv.id?" on":"");
+    const open=document.createElement("button"); open.type="button"; open.className="chat-hopen";
+    open.innerHTML="<b>"+chatEsc(c.title||"Untitled chat")+"</b><span>"+chatEsc(chatAgo(c.ts))+" &middot; "+c.turns.length+" question"+(c.turns.length!==1?"s":"")+"</span>";
+    open.onclick=()=>{ if(chatBusy) return; chatLoadConv(c.id); chatShowHist(false); document.getElementById("chatInput").focus(); };
+    const del=document.createElement("button"); del.type="button"; del.className="chat-hdel"; del.title="Delete this chat"; del.innerHTML="&times;";
+    del.onclick=()=>{ chatHistWrite(chatHist().filter(x=>x.id!==c.id)); if(chatConv&&chatConv.id===c.id&&!chatBusy){ chatNewConv(); chatWelcome(); chatPaintTitle(); } chatPaintHist(); };
+    row.appendChild(open); row.appendChild(del); box.appendChild(row);
+  });
+  document.getElementById("chatHistClear").style.display=h.length?"":"none";
+}
+function chatShowHist(on){
+  const p=document.getElementById("chatPanel");
+  if(on==null) on=!p.classList.contains("hist");
+  p.classList.toggle("hist",on); if(on) chatPaintHist();
+}
+
+function chatPhone(){ return window.matchMedia("(max-width:640px)").matches; }
+function chatOpen(quiet){
+  const p=document.getElementById("chatPanel"); p.classList.add("open"); LS.set("chatOpen",true); chatDock();
+  if(!chatConv){ const cur=LS.get("chatCur",""); if(!(cur && chatLoadConv(cur))){ chatNewConv(); chatWelcome(); chatPaintTitle(); } }
+  if(!quiet && !chatPhone()) document.getElementById("chatInput").focus();
+}
+// Lays the panels out. On a computer: left panel (or its ribbon), then an open
+// neighbourhood beside it, the map, and the chat on the right. On a small screen the
+// neighbourhood is a right-hand drawer and may overlap the chat (body.chat-over).
+const CHAT_STRIP=300, CHAT_STRIP_MIN=80, CHAT_DETAIL_MIN=340, CHAT_RAIL_MINI=46;
+let railFold=null;   // true = folded because a neighbourhood was picked; false = the person unfolded it; null = fold only when space is short
+function hoodPick(){ if(railFold!==false) railFold=true; }
+function chatDock(){
+  const p=document.getElementById("chatPanel"), d=document.getElementById("detail"), B=document.body.classList, R=document.documentElement.style;
+  const W=window.innerWidth, desk=W>860, max=p.classList.contains("max");
+  const open=p.classList.contains("open") && !chatPhone(), cw=open&&!max?p.offsetWidth:0, dOpen=d.classList.contains("open");
+  const railFull=desk?(parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--railw"))||360):0;
+  const dWant=parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--detailw"))||430;
+  const mini=desk && dOpen && (railFold===true || (railFold==null && W-railFull-dWant-cw<CHAT_STRIP)
+    || W-railFull-cw-CHAT_STRIP_MIN<CHAT_DETAIL_MIN);   // (last case: no room for both panels beside the chat, whatever was chosen)
+  B.toggle("rail-mini",mini); B.toggle("hood-open",desk && dOpen);
+  const rw=desk?(mini?CHAT_RAIL_MINI:railFull):0;
+  B.toggle("chat-side",open && desk && !max); B.toggle("chat-over",open && (!desk || max));
+  R.setProperty("--railcur",rw+"px");
+  const hd=document.querySelector("header"); if(hd) R.setProperty("--hdrh",hd.offsetHeight+"px");   // on the left the panel starts below the top bar
+  R.setProperty("--detailmax",desk?Math.max(CHAT_DETAIL_MIN,W-rw-cw-CHAT_STRIP_MIN)+"px":"92vw");
+  const dw=desk&&dOpen?Math.min(d.offsetWidth,Math.max(CHAT_DETAIL_MIN,W-rw-cw-CHAT_STRIP_MIN)):0, left=rw+dw, strip=W-left-cw;
+  if(desk) R.setProperty("--mapleft",left+"px"); else R.removeProperty("--mapleft");
+  // the legend's default spot is the middle of the strip of map left uncovered
+  // (in a narrow strip it moves right a little to clear the map's zoom buttons)
+  if(desk && strip>=250) R.setProperty("--mapmid",Math.min(Math.max(left+strip/2,left+180),W-cw-124)+"px"); else R.removeProperty("--mapmid");
+}
+function chatClose(){ document.getElementById("chatPanel").classList.remove("open"); LS.set("chatOpen",false); chatDock(); }
+function chatReset(){
+  if(chatStream){ try{ chatStream.abort(); }catch(e){} }
+  chatNewConv(); LS.del("chatCur");
+  chatShowHist(false); chatWelcome(); chatPaintTitle();
+  if(!chatPhone()) document.getElementById("chatInput").focus();
+}
+// The Anthropic SDK is a separate file, fetched the first time a question is sent.
+function chatLoadSdk(){
+  if(chatSdk) return chatSdk;
+  chatSdk=new Promise((resolve,reject)=>{
+    if(window.__AnthropicSDK) return resolve(window.__AnthropicSDK.default);
+    const s=document.createElement("script"); s.src="vendor/anthropic-sdk.js";
+    s.onload=()=>window.__AnthropicSDK?resolve(window.__AnthropicSDK.default):reject(new Error("sdk"));
+    s.onerror=()=>reject(new Error("sdk"));
+    document.head.appendChild(s);
+  });
+  chatSdk.catch(()=>{ chatSdk=null; });
+  return chatSdk;
+}
+function chatSetBusy(b){
+  chatBusy=b;
+  const btn=document.getElementById("chatSend"); btn.innerHTML=b?"&#9632;":"&uarr;"; btn.title=b?"Stop":"Send";
+  btn.classList.toggle("stop",b);
+}
+
+/* ---------- one question: the model asks for lookups until it can answer ---------- */
+async function chatAsk(text){
+  text=(text||"").trim();
+  if(!text||chatBusy) return;
+  chatOpen(true); chatFront(true); chatShowHist(false);
+  if(!chatConv) chatNewConv();
+  const conv=chatConv;
+  if(!conv.turns.length) chatLogEl().innerHTML="";       // clear the welcome screen
+  chatAdd("chat-msg user").textContent=text;
+  const turnStart=chatMessages.length;
+  const scr=chatSelHood(); if(scr) chatSeen(scr);         // the open neighbourhood can be named in the answer
+  chatMessages.push({role:"user", content:[{type:"text",text},{type:"text",text:chatScreenNote()}]});
+  chatSetBusy(true);
+  const turn=chatAdd("chat-turn");
+  const step=document.createElement("div"); step.className="chat-step live"; step.textContent="Thinking"; turn.appendChild(step);
+  const steps=[]; chatTurnFiles=[];
+  const settle=()=>{ step.classList.remove("live"); if(steps.length) step.textContent=steps.join(" · "); else step.remove(); };
+  const fail=(msg,err)=>{ const n=document.createElement("div"); n.className="chat-note"+(err?" err":""); n.textContent=msg; turn.appendChild(n); chatScroll(); };
+  let Anthropic;
+  try{ Anthropic=await chatLoadSdk(); }
+  catch(e){
+    settle(); chatMessages.length=turnStart; chatSetBusy(false); chatTurnFiles=null;
+    fail("The chat could not load its helper file (vendor/anthropic-sdk.js). Check that the vendor folder sits beside this page, then try again.",true);
+    return;
+  }
+  // dangerouslyAllowBrowser: no real key is in the page at all. "none" is a
+  // placeholder; the relay adds the key and only runs the cheapest model.
+  const client=new Anthropic({apiKey:"none", baseURL:CHAT_RELAY_URL, dangerouslyAllowBrowser:true,
+                              defaultHeaders:{"x-chat-tool":CHAT_TOOL_NAME, "x-chat-conversation":conv.id}});
+  const params={model:CHAT_MODEL, max_tokens:16000, system:chatSystemFor(conv), tools:CHAT_TOOLS,
+    cache_control:{type:"ephemeral"}, messages:chatMessages};
+  let bubble=null, done="", shown="", retries=0, ok=false, dropped=false;
+  const full=()=>(done&&shown?done+"\n\n":done)+shown;
+  const paint=()=>{ if(bubble && conv===chatConv){ bubble.innerHTML=chatMarkdown(full()); chatScroll(); } };
+  try{
+    for(let round=0; round<CHAT_MAX_STEPS; round++){
+      shown="";
+      const stream=client.messages.stream(params); chatStream=stream;
+      let raf=0;
+      stream.on("text",delta=>{
+        if(!bubble){ bubble=document.createElement("div"); bubble.className="chat-msg bot"; turn.appendChild(bubble); }
+        shown+=delta;
+        if(!raf) raf=requestAnimationFrame(()=>{ raf=0; paint(); });
+      });
+      let message;
+      try{ message=await stream.finalMessage(); retries=0; }
+      catch(err){
+        // API errors and a pressed Stop button end the question; a dropped
+        // connection or an unreadable tool input is tried again.
+        if(raf){ cancelAnimationFrame(raf); raf=0; }
+        if(err instanceof Anthropic.APIError || retries++>=2) throw err;
+        shown=""; paint(); round--; continue;
+      }
+      if(raf){ cancelAnimationFrame(raf); raf=0; }
+      paint();
+      const uses=message.content.filter(b=>b.type==="tool_use");
+      if(message.stop_reason==="refusal"){ fail("I can't answer that one. Try asking it a different way."); dropped=true; break; }
+      if(message.stop_reason==="max_tokens"){ fail("The answer was cut off because it got too long. Ask for a shorter list, or ask for it as a file."); dropped=true; break; }
+      chatMessages.push({role:"assistant", content:message.content});
+      done=full(); shown="";
+      if(message.stop_reason==="pause_turn") continue;
+      if(!uses.length){ ok=true; break; }
+      uses.forEach(u=>{ const l=CHAT_STEP_LABEL[u.name]||"Looking something up"; if(!steps.includes(l)) steps.push(l); });
+      step.textContent=steps.join(" · "); step.classList.add("live"); chatScroll();
+      chatMessages.push({role:"user", content:await Promise.all(uses.map(chatRunTool))});
+      if(round===CHAT_MAX_STEPS-1){ fail("That question needed more lookups than one answer allows. Try splitting it into smaller questions."); dropped=true; }
+    }
+  }catch(err){
+    dropped=true;
+    const detail=(err&&err.error&&err.error.error&&err.error.error.message)||(err&&err.message)||err;
+    if(err instanceof Anthropic.APIUserAbortError){ fail("Stopped."); }
+    else if(err instanceof Anthropic.AuthenticationError){ fail("The chat is not available right now. Please tell whoever shared this site.",true); }
+    else if(err instanceof Anthropic.PermissionDeniedError){ fail("The chat is not available from this address.",true); }
+    else if(err instanceof Anthropic.RateLimitError){ fail("The chat is busy right now. Wait a minute and ask again.",true); }
+    else if(err instanceof Anthropic.APIConnectionError){ fail("Could not reach the chat service. Check your internet connection and try again.",true); }
+    else if(err instanceof Anthropic.BadRequestError){ fail("The chat service did not accept that question. Try a shorter one, or start a new chat. ("+detail+")",true); }
+    else if(err instanceof Anthropic.APIError){ fail("The chat is not available right now. It may have reached its monthly spending limit. ("+detail+")",true); }
+    else { fail("Something went wrong in the chat: "+detail,true); }
+  }finally{
+    const files=chatTurnFiles||[]; chatTurnFiles=null;
+    settle(); chatStream=null; chatSetBusy(false);
+    const answer=full().trim();
+    if(dropped){
+      // Drop the half-finished exchange so the next question starts clean.
+      chatMessages.length=turnStart;
+      if(bubble && !answer) bubble.remove();
+    }
+    if(ok && answer){
+      // Keep the conversation as plain question-and-answer text. The raw lookups stay
+      // in memory for this session only, which keeps follow-up questions cheap.
+      const t={q:text, a:answer, steps:steps.slice(), files};
+      conv.turns.push(t);
+      if(!conv.title) conv.title=text.length>64?text.slice(0,61).trim()+"…":text;
+      if(conv===chatConv){ chatFinish(turn,t); chatSaveConv(); chatPaintTitle(); chatScroll(); }
+    }
+  }
+}
+
+/* ---------- size: drag the left edge, or use the large view ---------- */
+function chatApplySize(){
+  const p=document.getElementById("chatPanel"), s=LS.get("chatSize",null);
+  p.style.width=(s && s.w && !chatPhone())?Math.min(s.w,window.innerWidth)+"px":"";
+  p.classList.toggle("max",!!LS.get("chatMax",false));
+  document.getElementById("chatMax").innerHTML=p.classList.contains("max")?"&#8690;":"&#8689;";
+  document.getElementById("chatMax").title=p.classList.contains("max")?"Shrink the chat":"Make the chat large";
+}
+function initChatResize(){
+  const p=document.getElementById("chatPanel"), h=p.querySelector(".chat-rz");
+  h.addEventListener("pointerdown",e=>{
+    if(chatPhone()||p.classList.contains("max")) return;
+    e.preventDefault(); h.setPointerCapture(e.pointerId);
+    const r=p.getBoundingClientRect(), x0=e.clientX;
+    const move=ev=>{ p.style.width=Math.max(340,Math.min(r.width+(x0-ev.clientX),r.right-10))+"px"; chatDock(); };
+    const up=()=>{ h.removeEventListener("pointermove",move); h.removeEventListener("pointerup",up); h.removeEventListener("pointercancel",up);
+      LS.set("chatSize",{w:Math.round(p.offsetWidth)}); chatDock(); };
+    h.addEventListener("pointermove",move); h.addEventListener("pointerup",up); h.addEventListener("pointercancel",up);
+  });
+}
+
+// Panel layout wiring; runs even where the chat itself is left out.
+function initDock(){
+  const $=id=>document.getElementById(id);
+  new MutationObserver(chatDock).observe($("detail"),{attributes:true,attributeFilter:["class"]});
+  window.addEventListener("resize",chatDock);
+  if(window.ResizeObserver){ const ro=new ResizeObserver(chatDock); ro.observe($("rail")); ro.observe($("detail")); }
+  // The ribbon brings the left panel back; on a computer the menu button folds or unfolds it.
+  // (where there is no room for both, it closes the neighbourhood instead)
+  $("railMini").onclick=()=>{ railFold=false; chatDock(); if(document.body.classList.contains("rail-mini")) $("detailX").click(); };
+  $("hamb").onclick=()=>{ if(window.innerWidth>860){ railFold=!document.body.classList.contains("rail-mini"); chatDock(); } else $("rail").classList.toggle("open"); };
+  chatDock();
+}
+function initChat(){
+  initDock();
+  // The relay only answers the published site, so the chat is left out of a copy
+  // opened straight from a file.
+  if(location.protocol==="file:"){ document.body.classList.add("no-chat"); return; }
+  const $=id=>document.getElementById(id);
+  $("chatBtn").onclick=()=>{ if($("chatPanel").classList.contains("open") && !(document.body.classList.contains("chat-over") && !document.body.classList.contains("chat-front"))) chatClose(); else chatAskAbout(); };
+  $("chatClose").onclick=chatClose;
+  // A newly opened neighbourhood comes to the front; so does whichever panel is clicked.
+  let frontKey="";
+  const onDetail=()=>{ chatDock(); chatPaintCtx(); const p=chatSelHood(), k=p?p.code:""; if(k!==frontKey){ frontKey=k; if(k) chatFront(false); } };
+  new MutationObserver(onDetail).observe($("detail"),{attributes:true,attributeFilter:["class"]});
+  new MutationObserver(onDetail).observe($("detailBody"),{childList:true});
+  $("detail").addEventListener("pointerdown",()=>chatFront(false),true);
+  $("chatPanel").addEventListener("pointerdown",()=>chatFront(true),true);
+  window.addEventListener("resize",()=>{ chatApplySize(); chatDock(); });
+  $("chatNew").onclick=chatReset;
+  // Text size for the chat only, remembered on this device.
+  const TXT=[0.85,0.92,1,1.1,1.2,1.32,1.45]; let txt=TXT.indexOf(+LS.get("chatTxt",1)); if(txt<0) txt=2;
+  const txtPaint=()=>{ ["chatLog","chatCtx"].forEach(id=>{ const e=$(id); if(e) e.style.zoom=TXT[txt]; });
+    const f=document.querySelector("#chatPanel .chat-form"); if(f) f.style.zoom=TXT[txt];
+    $("chatTxtDn").disabled=txt===0; $("chatTxtUp").disabled=txt===TXT.length-1; };
+  $("chatTxtDn").onclick=()=>{ if(txt>0){ txt--; LS.set("chatTxt",TXT[txt]); txtPaint(); } };
+  $("chatTxtUp").onclick=()=>{ if(txt<TXT.length-1){ txt++; LS.set("chatTxt",TXT[txt]); txtPaint(); } };
+  txtPaint();
+  $("chatHistBtn").onclick=()=>chatShowHist();
+  $("chatHistBack").onclick=()=>chatShowHist(false);
+  $("chatHistClear").onclick=()=>{ chatHistWrite([]); LS.del("chatHist"); if(!chatBusy){ chatNewConv(); chatWelcome(); chatPaintTitle(); } chatPaintHist(); };
+  $("chatMax").onclick=()=>{ LS.set("chatMax",!$("chatPanel").classList.contains("max")); chatApplySize(); chatDock(); chatFront(true); };
+  chatApplySize(); initChatResize();
+  // On a computer the chat is open from the start, unless the person closed it last
+  // time or the window is too narrow to show it beside the neighbourhood panel.
+  if(!chatPhone() && window.innerWidth>=1100 && LS.get("chatOpen",true)) chatOpen(true);
+  chatDock(); onDetail();
+  $("chatForm").onsubmit=e=>{
+    e.preventDefault();
+    if(chatBusy){ if(chatStream){ try{ chatStream.abort(); }catch(x){} } return; }
+    const t=$("chatInput"), v=t.value; t.value=""; t.style.height=""; chatAsk(v);
+  };
+  $("chatInput").addEventListener("keydown",e=>{
+    if(e.key==="Enter" && !e.shiftKey && !e.isComposing){ e.preventDefault(); $("chatForm").requestSubmit(); }
+  });
+  $("chatInput").addEventListener("input",e=>{ const t=e.target; t.style.height=""; t.style.height=Math.min(160,t.scrollHeight)+"px"; });
+  $("chatLog").addEventListener("click",e=>{
+    const tb=e.target.closest(".chat-tblbtn");
+    if(tb){ const w=tb.parentElement.previousElementSibling, t=w&&w.querySelector("table");
+      if(t) chatSaveBlob(chatTableCsv(t),"table-"+new Date().toISOString().slice(0,10)+".csv"); return; }
+    const o=e.target.closest(".chat-org"); if(o) chatOpenHood(o.dataset.code);
+  });
+  const rk=$("askRank"); if(rk) rk.onclick=()=>chatInstant("ranking");
+}
 
 init().catch(e=>{$('spin').innerHTML='<div style="padding:20px;max-width:360px">Could not load data. If opening the file directly, run a local server (<code>python -m http.server</code>) or use the standalone build.<br><br>'+e+'</div>';});
 </script>
