@@ -47,6 +47,28 @@ plain English, assembled from its own real numbers.
 
 ---
 
+## Ask the data (chat)
+
+The **✦ Ask the data** button opens a chat panel on the right. A visitor types a
+question in plain English and gets an answer built only from this site's own data.
+
+How it works, in short:
+
+- The page never sends the dataset to the AI model. The model is given a small menu
+  of **lookups** that run in the visitor's browser (search / count neighbourhoods,
+  one neighbourhood in full, the cash-flow estimate, clinics and hospitals nearby,
+  sub-regions, CSV file builders, and a dataset overview). It only ever sees what
+  those lookups return, so answers come from the data and nothing else.
+- Requests go through a small shared relay
+  (`https://br-demand-mapper-chat.zohairmmadhani.workers.dev`), which holds the API
+  key. **No key is in this repo or in the page.** The relay only accepts requests
+  from `https://zohairmmadhani.github.io`, so the chat works on the published site
+  and is hidden when the page is opened as a local file (`standalone.html`).
+- This tool's label on the relay is `toronto-market-mapper`; saved chats and panel
+  settings live in the visitor's browser under the `tmm:` prefix.
+- All of the chat code is in `web/app.html` (search for "Chat window"). The only
+  extra file is `web/vendor/anthropic-sdk.js`, the library that talks to the relay.
+
 ## Architecture (same clean split as the blueprint)
 
 ```
