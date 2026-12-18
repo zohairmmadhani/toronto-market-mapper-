@@ -2258,10 +2258,16 @@ function chatFinish(turn, t){
 // clinic: where the unmet demand is, where rosters are about to move, and whether
 // the money works.
 const CHAT_STARTERS=[
-  ["Where patients need a doctor most","The ten best-fit neighbourhoods and the numbers behind each",
-   "Which ten neighbourhoods are the best fit for a new family practice? For each, show the practice fit, residents without a family doctor, patients on a doctor aged 65 or older, and emergency visits per 1,000."],
-  ["Rosters about to need a new home","Where the most patients sit with a doctor aged 65+",
-   "Which ten neighbourhoods have the most patients on a family doctor aged 65 or older? Show how many, what share of enrolled patients that is, and how crowded each area already is with family practices and walk-in clinics."],
+  ["Understand the market","The big picture of Toronto primary care in this data",
+   "Give me a high-level picture of the Toronto primary-care market. How many residents have no family doctor and how many are with a doctor aged 65 or older, city-wide? Which sub-regions have the biggest gaps, how do neighbourhoods split across the entry models, and what are the three things I should take away?"],
+  ["Open a women's-health clinic","Where the need is highest and the existing clinics are thinnest",
+   "Where are the best opportunities to open a women's-health clinic? Rank the top ten neighbourhoods by practice fit with a women's-health focus. For each, show the fit, residents aged 15 to 49, residents without a family doctor, and how many women's-health clinics are already in or near it."],
+  ["Take over a retiring practice","Where the most patients are with a doctor aged 65+",
+   "Where are the best opportunities to take over a retiring family practice? Show the top ten neighbourhoods whose entry model is owning a retiring practice, with patients on a doctor aged 65 or older, the share of enrolled patients that is, practices set to retire nearby, and the practice fit."],
+  ["Start my own practice","The best places to open new, fee-for-service or capitation",
+   "Where should I start my own practice from scratch? Give the top five neighbourhoods for opening my own fee-for-service clinic and the top five for opening a new capitation practice, with the practice fit, residents without a family doctor, and how crowded each already is with family practices and walk-in clinics."],
+  ["Compare the ways in","Pros, cons and the best neighbourhoods for each approach",
+   "Compare the ways into this market: owning a retiring practice, opening my own fee-for-service clinic, and opening a new capitation practice. For each, say how many neighbourhoods suit it, the pros and cons the data shows (demand, competition, and practice cash flow per doctor in its best-fit neighbourhood), and the three best neighbourhoods for it."],
   ["Will the money work?","Cash flow by billing model in the top neighbourhood",
    "Take the best-fit neighbourhood and compare the practice cash flow under fee-for-service, the Comprehensive Care Model and FHO full capitation, per doctor. Say which assumptions matter most."]
 ];
@@ -2302,7 +2308,7 @@ function chatOpenHood(code){
 function chatWelcome(){
   chatLogEl().innerHTML="";
   const d=chatAdd("chat-welcome",'<div class="chat-hello">Ask the data</div>'+
-    '<div class="chat-sub">'+chatHoods().length.toLocaleString()+' Toronto neighbourhoods: who has no family doctor, where rosters are about to change hands, the competition, and the money. Open a neighbourhood to ask about it directly.</div>');
+    '<div class="chat-sub">'+chatHoods().length.toLocaleString()+' Toronto neighbourhoods: where to open a women&rsquo;s-health clinic, take over a retiring practice or start your own, and how each approach compares. Pick a neighbourhood to ask about it directly.</div>');
   const chips=document.createElement("div"); chips.className="chat-starters";
   CHAT_STARTERS.forEach(([title,sub,q])=>{
     const b=document.createElement("button"); b.type="button";
