@@ -2466,7 +2466,12 @@ function chatMarkdown(src){
 // Turn neighbourhood names that came back from a lookup into links that open them on the map.
 function chatLinkOrgs(el){
   if(!chatOrgIds.size) return;
-  const names=[...chatOrgIds.keys()].sort((a,b)=>b.length-a.length), letter=/[A-Za-z0-9À-ÿ]/;
+  // sub-region names link too; they zoom the map to that part of the city
+  const subs=new Set(chatHoods().map(p=>p.subregion).filter(Boolean));
+  const names=[...new Set([...chatOrgIds.keys(),...subs])].sort((a,b)=>b.length-a.length), letter=/[A-Za-z0-9À-ÿ]/;
+  // a name that is both (e.g. North Toronto) means the sub-region inside a table's "Sub-region" column
+  const subCol=node=>{ const td=node.parentElement.closest("td,th"), tb=td&&td.closest("table"); if(!tb) return false;
+    const h=tb.querySelectorAll("th")[td.cellIndex]; return !!h&&/sub-?region/i.test(h.textContent); };
   const walker=document.createTreeWalker(el, NodeFilter.SHOW_TEXT), nodes=[];
   while(walker.nextNode()){ const t=walker.currentNode; if(!t.parentElement.closest("a,code,.chat-org,button")) nodes.push(t); }
   nodes.forEach(node=>{
@@ -2482,8 +2487,10 @@ function chatLinkOrgs(el){
       if(at<0) break;
       frag=frag||document.createDocumentFragment();
       if(at) frag.appendChild(document.createTextNode(rest.slice(0,at)));
-      const s=document.createElement("span"); s.className="chat-org"; s.dataset.code=chatOrgIds.get(hit);
-      s.title="Open this neighbourhood on the map"; s.textContent=hit; frag.appendChild(s);
+      const s=document.createElement("span"); s.className="chat-org";
+      if(subs.has(hit) && (!chatOrgIds.has(hit) || subCol(node))){ s.dataset.sub=hit; s.title="Zoom the map to this sub-region"; }
+      else { s.dataset.code=chatOrgIds.get(hit); s.title="Open this neighbourhood on the map"; }
+      s.textContent=hit; frag.appendChild(s);
       prev=hit.slice(-1); rest=rest.slice(at+hit.length);
     }
     if(frag){ if(rest) frag.appendChild(document.createTextNode(rest)); node.parentNode.replaceChild(frag,node); }
@@ -2608,6 +2615,10 @@ function chatPaintCtx(){
 // they overlap. Whichever one was used last sits on top.
 function chatFront(on){ document.body.classList.toggle("chat-front",!!on); }
 function chatAskAbout(){ chatOpen(); chatFront(true); chatPaintCtx(); const t=document.getElementById("chatInput"); if(t && !chatPhone()) t.focus(); }
+function chatOpenSub(name){
+  if(chatPhone()) chatClose(); else chatFront(false);
+  findGo({n:name,t:"Sub-region",sub:name});
+}
 function chatOpenHood(code){
   const l=findLayer(code); if(!l) return;
   if(chatPhone()) chatClose(); else chatFront(false);
@@ -3034,7 +3045,7 @@ function initChat(){
     const tb=e.target.closest(".chat-tblbtn");
     if(tb){ const w=tb.parentElement.previousElementSibling, t=w&&w.querySelector("table");
       if(t) chatSaveBlob(chatTableCsv(t),"table-"+new Date().toISOString().slice(0,10)+".csv"); return; }
-    const o=e.target.closest(".chat-org"); if(o) chatOpenHood(o.dataset.code);
+    const o=e.target.closest(".chat-org"); if(o){ if(o.dataset.sub) chatOpenSub(o.dataset.sub); else chatOpenHood(o.dataset.code); }
   });
   const rk=$("askRank"); if(rk) rk.onclick=()=>chatInstant("ranking");
 }
