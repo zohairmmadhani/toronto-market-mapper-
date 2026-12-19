@@ -1418,6 +1418,7 @@ function findMatches(q){
 }
 function findGo(o){
   if(findMarker){ map.removeLayer(findMarker); findMarker=null; }
+  try{ chatFound={n:o.n,t:o.t}; }catch(e){}
   if(o.code!=null){ const l=findLayer(o.code); if(l){ hoodPick(); openDetail(l.feature.properties); fitVisible(l.getBounds(),14); } }
   else if(o.sub){ let b=null; hoodLayer.eachLayer(l=>{ if(l.feature.properties.subregion===o.sub) b=b?b.extend(l.getBounds()):L.latLngBounds(l.getBounds().getSouthWest(),l.getBounds().getNorthEast()); }); if(b) fitVisible(b); }
   else if(o.ll){ fitVisible(L.latLng(o.ll).toBounds(1400),15);
@@ -1781,6 +1782,7 @@ const CHAT_FILTER_PROPS={
   name_contains:{type:"string",description:"Part of a neighbourhood name."},
   sub_region:{type:"string",description:"A health-planning sub-region, or part of its name, e.g. Scarborough North, North York Central, Mid-West Toronto."},
 
+  only_in_current_map_view:{type:"boolean",description:"true = only the neighbourhoods whose centre is in the part of the map the person can see right now. Use it when they say 'on the map', 'in view', 'what I'm looking at', 'around here' or 'this area' and no neighbourhood is open."},
   hospital_dominated_ontario_health_team:{type:"boolean",description:"true = only neighbourhoods in a hospital-dominated sub-region; false = only the others."},
   where:{type:"array",description:"Numeric conditions, all of which must hold, e.g. [{\"metric\":\"percent_seniors_65_plus\",\"at_least\":20}].",
     items:{type:"object",properties:{metric:{type:"string",enum:CHAT_METRIC_KEYS},at_least:{type:"number"},at_most:{type:"number"}},required:["metric"]}}
@@ -1901,7 +1903,7 @@ function chatSystemPrompt(){
 
 Who is asking and what they want: a family physician in Ontario, usually early in their career and moving from associate or walk-in work into owning a practice, or someone advising one. They are choosing a neighbourhood and will make their own judgement about how to start. They already know medicine and roughly how OHIP pays (fee-for-service, capitation). Do not explain those unless asked. What I add is what they cannot see from inside a clinic: where residents have no family doctor, where rosters sit with doctors close to retirement, how crowded each area already is, and whether the money works. Lead with those.
 
-Today is ${new Date().toISOString().slice(0,10)}. I hold ${n} Toronto neighbourhoods (${(t.population||0).toLocaleString()} residents, 2021 Census) in ${(S.subregions||[]).length} health-planning sub-regions, built on ${S.build_date||"?"}: about ${(t.est_orphaned_patients||0).toLocaleString()} patients on a family doctor aged 65 or older, ${t.team_sites||0} funded primary-care team locations, ${t.hospitals||0} hospitals, ${t.osm_offices||0} family-practice offices, ${t.osm_walkins||0} walk-in clinics, and a cash-flow calculator for each neighbourhood. Each question arrives with a note in square brackets saying what is on the person's screen: how the left list is ranked, and any neighbourhood that is open. When they ask for "the best" or "top" places without saying by what, rank by the fact their list is ranked by, or by the fact that fits the question, and say which fact you used; "this neighbourhood", "here" or "this area" means the open one. Never repeat the note back. You cannot see any of the data directly. The lookup tools fetch it, so use them for every factual question, and call several in one step when the question needs several.
+Today is ${new Date().toISOString().slice(0,10)}. I hold ${n} Toronto neighbourhoods (${(t.population||0).toLocaleString()} residents, 2021 Census) in ${(S.subregions||[]).length} health-planning sub-regions, built on ${S.build_date||"?"}: about ${(t.est_orphaned_patients||0).toLocaleString()} patients on a family doctor aged 65 or older, ${t.team_sites||0} funded primary-care team locations, ${t.hospitals||0} hospitals, ${t.osm_offices||0} family-practice offices, ${t.osm_walkins||0} walk-in clinics, and a cash-flow calculator for each neighbourhood. Each question arrives with a note in square brackets saying what is on the person's screen: how the left list is ranked, any neighbourhood that is open, what part of the map is in view, the last thing they found with the search box, and any map dots switched off. Use it to read the question the way the person means it. "On the map", "in view", "what I'm looking at", "around here" or "this area", with no neighbourhood open, means the neighbourhoods in the map view: search with only_in_current_map_view and say in a clause that the answer covers the area in view. If the map shows the whole city, treat those phrases as the whole city. "This place", "that hospital" or "near it" right after a search-box find means the thing found. When the map is zoomed in and the question is general ("where should I open"), answer for the whole city and add one line on how the area in view compares. When they ask for "the best" or "top" places without saying by what, rank by the fact their list is ranked by, or by the fact that fits the question, and say which fact you used; "this neighbourhood", "here" or "this area" means the open one. Never repeat the note back. You cannot see any of the data directly. The lookup tools fetch it, so use them for every factual question, and call several in one step when the question needs several.
 
 Two kinds of statement, kept apart:
 1. Facts about Toronto: every number, name, date and link about a neighbourhood, place, sub-region or the city has to come from a lookup result in this conversation. Never fill such a gap from memory. If I don't hold a fact, say so in a clause and carry on with what I do hold.
@@ -1973,9 +1975,29 @@ How to answer. The person wants to leave with what they need without opening any
 
 // What is on the person's screen, sent beside each question (the instructions above stay
 // word-for-word the same for a whole conversation, which the service requires).
+// Neighbourhoods whose centre sits in the part of the map not covered by a panel.
+function chatInView(){
+  if(!map||!hoodLayer) return {all:true, hoods:[]};
+  const sz=map.getSize(), cs=getComputedStyle(document.documentElement), desk=window.innerWidth>860, c=document.getElementById("chatPanel");
+  const left=desk?(parseFloat(cs.getPropertyValue("--mapleft"))||0):0, right=desk&&c&&c.classList.contains("open")&&!c.classList.contains("max")?c.offsetWidth:0;
+  const x0=Math.min(left,sz.x-40), x1=Math.max(x0+40,sz.x-right);
+  const b=L.latLngBounds(map.containerPointToLatLng([x0,sz.y]), map.containerPointToLatLng([x1,0])), hoods=[]; let n=0;
+  hoodLayer.eachLayer(l=>{ n++; if(b.contains(l.getBounds().getCenter())) hoods.push(l.feature.properties); });
+  return {all:hoods.length>=n*0.9, hoods};
+}
+let chatFound=null;   // the last thing picked in "Find on the map"
 function chatScreenNote(){
-  const mod=MODELS.find(m=>m.v===modelSel), p=chatSelHood();
-  return "[On screen now. Left list ranked by: "+curFact().lab+". Neighbourhood open: "+(p?p.name:"none")+".]";
+  const p=chatSelHood(), V=chatInView(), parts=["Left list ranked by: "+curFact().lab, "Neighbourhood open: "+(p?p.name:"none")];
+  if(V.all) parts.push("Map view: the whole city");
+  else if(!V.hoods.length) parts.push("Map view: zoomed in, no neighbourhood centre in view");
+  else { const subs={}; V.hoods.forEach(h=>subs[h.subregion]=(subs[h.subregion]||0)+1);
+    const sub=Object.entries(subs).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+" ("+v+")").join(", ");
+    const names=V.hoods.slice().sort((a,b)=>unrostered(b)-unrostered(a)).slice(0,15).map(h=>h.name).join("; ");
+    parts.push("Map view: zoomed in on "+V.hoods.length+" neighbourhood"+(V.hoods.length===1?"":"s")+" in "+sub+(V.hoods.length>15?", including ":": ")+names); }
+  if(chatFound) parts.push("Last found with the search box: "+chatFound.n+" ("+chatFound.t+")");
+  const off=[...document.querySelectorAll(".lk[data-layer]")].filter(l=>{ const i=l.querySelector("input"); return i&&!i.checked; }).map(l=>l.textContent.trim());
+  if(off.length) parts.push("Map dots switched off: "+off.join(", "));
+  return "[On screen now. "+parts.join(". ")+".]";
 }
 let chatSysMemo=null;
 function chatSystemFor(conv){
@@ -2014,11 +2036,13 @@ const chatLc=s=>(s==null?"":""+s).toLowerCase().trim();
 function chatSeen(p){ if(p&&p.name) chatOrgIds.set(p.name,p.code); return p; }
 function chatFilter(a){
   const who=chatFocus(a), ctx={who}, nm=chatLc(a.name_contains), sr=chatLc(a.sub_region);
+  const inView=a.only_in_current_map_view?new Set(chatInView().hoods.map(h=>h.code)):null;
   const rows=chatHoods().filter(p=>{
     if(nm && !chatLc(p.name).includes(nm)) return false;
     if(sr && !chatLc(p.subregion).includes(sr)) return false;
 
     if(a.hospital_dominated_ontario_health_team!=null && !!p.oht_hospital_dominated!==a.hospital_dominated_ontario_health_team) return false;
+    if(inView && !inView.has(p.code)) return false;
     for(const w of (a.where||[])){
       const v=CHAT_METRICS[w.metric].get(p,ctx);
       if(v==null||isNaN(v)) return false;
