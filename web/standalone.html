@@ -858,7 +858,7 @@ function paintHoods(){
   const edge=[...seen.values()].filter(e=>e.n===1).map(e=>e.s), w=2.2;
   selHalo=L.layerGroup([
     L.polyline(edge,{interactive:false,color:'#04121c',weight:w+2,opacity:.7,lineCap:'round'}),
-    L.polyline(edge,{interactive:false,color:'#b8c2cc',weight:w,opacity:1,lineCap:'round'})
+    L.polyline(edge,{interactive:false,color:'#727d8a',weight:w,opacity:1,lineCap:'round'})
   ]).addTo(map);
 }
 function styleHood(f){
