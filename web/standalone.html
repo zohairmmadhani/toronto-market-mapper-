@@ -583,9 +583,6 @@ body.no-chat #chatBtn,body.no-chat .askbtn{display:none}
       <button type="button" id="railMini" title="Show the filters and the ranked list"><span class="rm-ic">&#9776;</span><span class="rm-t">Filters &amp; ranking</span><span class="rm-ic">&rsaquo;</span></button>
       <div class="card profilecard">
         <label class="lplab">Sub-region<select id="regionSel"></select></label>
-        <div class="lplab" style="margin-top:12px">How you&rsquo;d start</div>
-        <div id="modelPick" class="lpseg"></div>
-        <div id="modelNote" class="lpnote"></div>
       </div>
 
       <div class="card">
@@ -813,6 +810,7 @@ function modelCount(m){
   return DATA.hoods.features.filter(f=>m.pre?(f.properties.recommended_model||'').startsWith(m.v):f.properties.recommended_model===m.v).length;
 }
 function renderModels(){
+  if(!$('modelPick')) return;
   $('modelPick').innerHTML=MODELS.map(m=>
     `<button type="button" class="${modelSel===m.v?'on':''}" data-v="${m.v.replace(/"/g,'&quot;')}" title="${m.t}">${m.s} (${modelCount(m)})</button>`).join('');
   $('modelPick').querySelectorAll('button').forEach(b=>b.onclick=()=>{ modelSel=b.dataset.v; renderModels(); applyDesign(); });
@@ -1096,7 +1094,7 @@ function assess(p){
 
   if(!p.cluster_feasible) add(cons,null,'No 6-doctor Family Health Organization is assemblable nearby — you’d join an existing group or go solo.');
   if(above('fp_within_5km',p)) add(cons,'fp_within_5km',`${f(p.fp_within_5km)} family practices already within 5km — a crowded field.`);
-  if(/^Interprofessional/.test(p.recommended_model||'')) add(cons,null,'A funded team here needs the Ontario Health Team’s competitive sign-off.');
+
   if(p.oht_hospital_dominated) add(cons,null,'The local Ontario Health Team is hospital-dominated, which can slow approvals.');
   if(below('avg_capitation',p)) add(cons,'avg_capitation',`Lower revenue per patient ($${p.avg_capitation}/yr) on a younger panel.`);
   if(!cons.length) add(cons,null,'Few structural blockers stand out here.');
@@ -1156,9 +1154,7 @@ function openDetail(p){
   selected=p;
   const CI=careIntensity();
   const ffsDefault=/Solo fee-for-service/.test(modelSel||p.recommended_model||'');
-  const defBill = /Family Health Organization/.test(modelSel||p.recommended_model||'') ? 'fho'
-                : modelSel==='greenfield-cap' ? 'ccm'
-                : 'ffs';
+  const defBill='ffs';
   const es=p.econ_sample;
   const pitch=p.pitch.map(t=>`<li>${t}</li>`).join('');
   const n=x=>x!=null?(+x).toLocaleString():'–';
@@ -1719,7 +1715,7 @@ function chatMedian(key, ctx){
 const CHAT_FILTER_PROPS={
   name_contains:{type:"string",description:"Part of a neighbourhood name."},
   sub_region:{type:"string",description:"A health-planning sub-region, or part of its name, e.g. Scarborough North, North York Central, Mid-West Toronto."},
-  entry_model:{type:"string",enum:Object.keys(CHAT_ENTRY),description:"Keep only neighbourhoods that suit this way of starting. The same filter as \"How would you actually start?\" on the site."},
+
   hospital_dominated_ontario_health_team:{type:"boolean",description:"true = only neighbourhoods in a hospital-dominated sub-region; false = only the others."},
   where:{type:"array",description:"Numeric conditions, all of which must hold, e.g. [{\"metric\":\"percent_seniors_65_plus\",\"at_least\":20}].",
     items:{type:"object",properties:{metric:{type:"string",enum:CHAT_METRIC_KEYS},at_least:{type:"number"},at_most:{type:"number"}},required:["metric"]}}
@@ -1751,7 +1747,7 @@ const CHAT_ECON_IN={doctors:"e_docs", patients_per_doctor:"e_roster", visits_per
   overhead_percent_of_revenue:"e_oh"};
 const CHAT_GROUPS={
   sub_region:p=>p.subregion||"Unknown",
-  recommended_entry_model:p=>p.recommended_model||"Unknown",
+
   hospital_dominated_ontario_health_team:p=>p.oht_hospital_dominated?"Hospital-dominated":"Not hospital-dominated",
   walk_in_risk:p=>p.walkin_risk_band||"Unknown",
   lease_cost_band:p=>p.lease_tier||"Unknown",
@@ -1774,7 +1770,7 @@ const CHAT_TOOLS=[
      group_by:{type:"string",enum:Object.keys(CHAT_GROUPS)}
    }),required:["group_by"]}},
   {name:"get_neighbourhood",
-   description:"Everything held about one neighbourhood: the gap a new practice would fill, watch-outs, every statistic with the city median and its rank among the 158, the recommended way to start, and the sources. Use it whenever one neighbourhood is named. Call it once per neighbourhood to compare several.",
+   description:"Everything held about one neighbourhood: the gap a new practice would fill, watch-outs, every statistic with the city median and its rank among the 158, and the sources. Use it whenever one neighbourhood is named. Call it once per neighbourhood to compare several.",
    eager_input_streaming:true,
    input_schema:{type:"object",properties:{name:{type:"string",description:"The neighbourhood's name, or part of it."}},required:["name"]}},
   {name:"estimate_practice_cash_flow",
@@ -1815,7 +1811,7 @@ function chatSystemPrompt(){
   const S=DATA.summary||{}, t=S.totals||{}, n=chatHoods().length;
   return `You are the voice of the database behind Market Explorer, a map of where in Toronto a family doctor could take over or open a practice. People come to you instead of clicking through the map, so talk as the data itself, in the first person: "I hold 158 neighbourhoods", "I don't hold the names of retiring doctors".
 
-Who is asking and what they want: a family physician in Ontario, usually early in their career and moving from associate or walk-in work into owning a practice, or someone advising one. They are choosing a neighbourhood and a way to start. They already know medicine and roughly how OHIP pays (fee-for-service, capitation). Do not explain those unless asked. What I add is what they cannot see from inside a clinic: where residents have no family doctor, where rosters sit with doctors close to retirement, how crowded each area already is, how winnable team funding is there, and whether the money works. Lead with those.
+Who is asking and what they want: a family physician in Ontario, usually early in their career and moving from associate or walk-in work into owning a practice, or someone advising one. They are choosing a neighbourhood and will make their own judgement about how to start. They already know medicine and roughly how OHIP pays (fee-for-service, capitation). Do not explain those unless asked. What I add is what they cannot see from inside a clinic: where residents have no family doctor, where rosters sit with doctors close to retirement, how crowded each area already is, how winnable team funding is there, and whether the money works. Lead with those.
 
 Today is ${new Date().toISOString().slice(0,10)}. I hold ${n} Toronto neighbourhoods (${(t.population||0).toLocaleString()} residents, 2021 Census) in ${(S.subregions||[]).length} health-planning sub-regions, built on ${S.build_date||"?"}: about ${(t.est_orphaned_patients||0).toLocaleString()} patients on a family doctor aged 65 or older, ${t.team_sites||0} funded primary-care team locations, ${t.hospitals||0} hospitals, ${t.osm_offices||0} family-practice offices, ${t.osm_walkins||0} walk-in clinics, and a cash-flow calculator for each neighbourhood. Each question arrives with a note in square brackets saying what is on the person's screen: the entry model, the sub-region filter, how the left list is ranked, and any neighbourhood that is open. When they ask for "the best" or "top" places without saying by what, rank by the fact their list is ranked by, or by the fact that fits the question, and say which fact you used; "this neighbourhood", "here" or "this area" means the open one. Never repeat the note back. You cannot see any of the data directly. The lookup tools fetch it, so use them for every factual question, and call several in one step when the question needs several.
 
@@ -1842,7 +1838,7 @@ Use the same words the site uses:
 
 - Hospital-dominated: a sub-region with many hospitals for its size, where approvals tend to be slower. It describes the geography and is not a criticism of any hospital.
 - Funded teams: Family Health Teams, Community Health Centres and nurse-practitioner-led clinics.
-- Entry models: Own a retiring practice (Family Health Organization succession), Open your own clinic (FFS, fee-for-service), Open a new capitation practice (CCM or joining an FHO/FHN group), Lower priority.
+- I hold facts, not recommendations. There is no label saying which way of starting suits a neighbourhood. If asked which approach suits a place, give the facts that bear on it (patients on a doctor aged 65 or older, residents without a family doctor, competition, cash flow) and let the reader decide.
 - Billing models in the calculator: FFS (fee-for-service), CCM (Comprehensive Care Model), FHO/FHN (full capitation, a group of at least 6 physicians).
 Do not use the words Tier A, Tier B, Tier C, opportunity score or pitch. The site no longer uses them.
 
@@ -1867,7 +1863,7 @@ How to answer. The person wants to leave with what they need without opening any
 // word-for-word the same for a whole conversation, which the service requires).
 function chatScreenNote(){
   const mod=MODELS.find(m=>m.v===modelSel), p=chatSelHood();
-  return "[On screen now. Entry model: "+(mod&&mod.v?mod.t:"any")+". Sub-region filter: "+(regionSel||"all")+". Left list ranked by: "+curFact().lab+". Neighbourhood open: "+(p?p.name:"none")+".]";
+  return "[On screen now. Sub-region filter: "+(regionSel||"all")+". Left list ranked by: "+curFact().lab+". Neighbourhood open: "+(p?p.name:"none")+".]";
 }
 let chatSysMemo=null;
 function chatSystemFor(conv){
@@ -1909,7 +1905,7 @@ function chatFilter(a){
   const rows=chatHoods().filter(p=>{
     if(nm && !chatLc(p.name).includes(nm)) return false;
     if(sr && !chatLc(p.subregion).includes(sr)) return false;
-    if(a.entry_model && !chatEntryMatch(p,a.entry_model)) return false;
+
     if(a.hospital_dominated_ontario_health_team!=null && !!p.oht_hospital_dominated!==a.hospital_dominated_ontario_health_team) return false;
     for(const w of (a.where||[])){
       const v=CHAT_METRICS[w.metric].get(p,ctx);
@@ -1936,7 +1932,7 @@ function chatRow(p, ctx, extra){
   chatSeen(p);
   const r={name:p.name, sub_region:p.subregion};
   [...new Set(CHAT_ROW_KEYS.concat(extra||[]))].forEach(k=>{ if(CHAT_METRICS[k]) r[k]=CHAT_METRICS[k].get(p,ctx); });
-  r.recommended_entry_model=p.recommended_model;
+
   if(p.oht_hospital_dominated) r.hospital_dominated_ontario_health_team=true;
   return r;
 }
@@ -1997,8 +1993,7 @@ function chatHoodDetail(a){
       practices_set_to_retire_nearby_estimate:p.est_retiring_practices, emergency_visits_per_1000_residents:p.ed_rate,
       emergency_visits_per_1000_change_since_2021_23:p.ed_trend, future_residents_from_building_permits:p.future_residents, new_homes_in_building_permits:p.new_dwellings},
     watch_outs:[...A.cons,...A.risks].map(x=>strip(x.txt)),
-    how_to_start:{recommended_entry_model:p.recommended_model, in_plain_words:m?m.t:null, why:p.model_rationale, size:p.model_size, route:p.stepin_route,
-      walk_in_risk_to_continuity_bonus:p.walkin_risk_band, panel_age_profile:p.panel_profile, better_specialty_angle:p.best_specialty,
+    practice_context:{walk_in_risk_to_continuity_bonus:p.walkin_risk_band, panel_age_profile:p.panel_profile,
       womens_health_score:p.women_health_score, sports_medicine_score:p.sports_med_score},
     money:{capitation_dollars_per_patient_per_year:p.avg_capitation, lease_dollars_per_square_foot_per_year:p.lease_sqft, lease_cost_band:p.lease_tier,
       average_dwelling_value_dollars:p.avg_dwell_value, note:"Use estimate_practice_cash_flow for revenue, costs and surplus."},
@@ -2087,7 +2082,7 @@ function chatOverview(){
       future_residents_from_building_permits:H.reduce((s,p)=>s+(p.future_residents||0),0),
       funded_team_locations:t.team_sites, hospitals:t.hospitals, long_term_care_homes:(DATA.facilities.ltc||[]).length, family_practice_offices:t.osm_offices,
       walk_in_clinics:t.osm_walkins, womens_health_clinics:t.women_supply, physio_sports_clinics:t.sports_supply, gyms_and_fitness_sites:t.fitness},
-    neighbourhoods_by_recommended_entry_model:S.model_counts,
+
     how_the_numbers_are_built:{
 
 
@@ -2118,8 +2113,8 @@ function chatFileName(n,fallback){
 }
 function chatHoodsTable(a){
   const {rows,ctx}=chatSorted(a), n=a.limit?Math.max(1,Math.min(rows.length,a.limit)):rows.length;
-  const head=["Neighbourhood","Sub-region","Hospital-dominated Ontario Health Team","Recommended entry model"].concat(CHAT_METRIC_KEYS.map(k=>CHAT_METRICS[k].lab));
-  const body=rows.slice(0,n).map(p=>[chatSeen(p).name,p.subregion,p.oht_hospital_dominated?"Yes":"No",p.recommended_model].concat(CHAT_METRIC_KEYS.map(k=>CHAT_METRICS[k].get(p,ctx))));
+  const head=["Neighbourhood","Sub-region","Hospital-dominated Ontario Health Team"].concat(CHAT_METRIC_KEYS.map(k=>CHAT_METRICS[k].lab));
+  const body=rows.slice(0,n).map(p=>[chatSeen(p).name,p.subregion,p.oht_hospital_dominated?"Yes":"No"].concat(CHAT_METRIC_KEYS.map(k=>CHAT_METRICS[k].get(p,ctx))));
   return {head, body, note:""};
 }
 function chatPlacesTable(a){
@@ -2332,15 +2327,15 @@ function chatFinish(turn, t){
 // the money works.
 const CHAT_STARTERS=[
   ["Understand the market","The big picture of Toronto primary care in this data",
-   "Give me a high-level picture of the Toronto primary-care market. How many residents have no family doctor and how many are with a doctor aged 65 or older, city-wide? Which sub-regions have the biggest gaps, how do neighbourhoods split across the entry models, and what are the three things I should take away?"],
+   "Give me a high-level picture of the Toronto primary-care market. How many residents have no family doctor and how many are with a doctor aged 65 or older, city-wide? Which sub-regions have the biggest gaps, which are the most crowded with family practices, and what are the three facts I should take away?"],
   ["Open a women's-health clinic","Where the need is highest and the existing clinics are thinnest",
    "Where are the best opportunities to open a women's-health clinic? Rank the top ten neighbourhoods by residents aged 15 to 49. For each, show residents aged 15 to 49, residents without a family doctor, and how many women's-health clinics are already in or near it."],
   ["Take over a retiring practice","Where the most patients are with a doctor aged 65+",
-   "Where are the best opportunities to take over a retiring family practice? Show the top ten neighbourhoods whose entry model is owning a retiring practice, with patients on a doctor aged 65 or older, the share of enrolled patients that is, and practices set to retire nearby. Rank by patients on a doctor aged 65 or older."],
-  ["Start my own practice","The best places to open new, fee-for-service or capitation",
-   "Where should I start my own practice from scratch? Give the top five neighbourhoods for opening my own fee-for-service clinic and the top five for opening a new capitation practice, ranked by residents without a family doctor, with that number, the share not enrolled, and how crowded each already is with family practices and walk-in clinics."],
-  ["Compare the ways in","Pros, cons and the best neighbourhoods for each approach",
-   "Compare the ways into this market: owning a retiring practice, opening my own fee-for-service clinic, and opening a new capitation practice. For each, say how many neighbourhoods suit it, the pros and cons the data shows (demand, competition, and practice cash flow per doctor in the neighbourhood with the most residents without a family doctor), and the three neighbourhoods with the most residents without a family doctor for it."]
+   "Where are the best opportunities to take over a retiring family practice? Show the top ten neighbourhoods by patients on a doctor aged 65 or older, with that number, the share of enrolled patients that is, practices set to retire nearby, and family practices already nearby."],
+  ["Start my own practice","Where the most residents have no family doctor",
+   "Where could I start my own practice from scratch? Show the top ten neighbourhoods by residents without a family doctor, with that number, the share not enrolled, and how crowded each already is with family practices and walk-in clinics."],
+  ["Compare the ways in","Taking over versus starting new, and how each billing model pays",
+   "Compare taking over a retiring practice with starting a new one, using facts only. Give the three neighbourhoods with the most patients on a doctor aged 65 or older and the three with the most residents without a family doctor, each with family practices nearby. Then, for the first neighbourhood in each list, show the practice cash flow per doctor under fee-for-service, the Comprehensive Care Model and FHO full capitation."]
 ];
 // Questions about whichever neighbourhood is open in the panel beside the chat. A
 // chip shows only when the data can answer it for that neighbourhood.
@@ -2379,7 +2374,7 @@ function chatOpenHood(code){
 function chatWelcome(){
   chatLogEl().innerHTML="";
   const d=chatAdd("chat-welcome",'<div class="chat-hello">Ask the data</div>'+
-    '<div class="chat-sub">'+chatHoods().length.toLocaleString()+' Toronto neighbourhoods: where to open a women&rsquo;s-health clinic, take over a retiring practice or start your own, and how each approach compares. Pick a neighbourhood to ask about it directly.</div>');
+    '<div class="chat-sub">'+chatHoods().length.toLocaleString()+' Toronto neighbourhoods: where to open a women&rsquo;s-health clinic, take over a retiring practice or start your own, shown as facts you can rank and compare. Pick a neighbourhood to ask about it directly.</div>');
   const g1=document.createElement("div"); g1.className="chat-grp"; g1.textContent="New here?"; d.appendChild(g1);
   const intro=document.createElement("div"); intro.className="chat-intro";
   [["about","What is this tool?"],["howto","How do I use it?"],["sources","Where does the data come from?"]].forEach(([k,lab])=>{
@@ -2409,9 +2404,9 @@ function chatMdTable(head, rows){
 // The whole ranked list for the design chosen on the site (in the order the left panel ranks them).
 function chatMdRanking(){
   const mod=MODELS.find(m=>m.v===modelSel), entry=modelSel?CHAT_ENTRY_NAME[modelSel]:null, {R,rows:rk}=rankedHoods();
-  const input={sort_by:R.mk, order:R.asc?"lowest_first":"highest_first"}; if(entry) input.entry_model=entry; if(regionSel) input.sub_region=regionSel;
+  const input={sort_by:R.mk, order:R.asc?"lowest_first":"highest_first"}; if(regionSel) input.sub_region=regionSel;
   const rows=rk.map(x=>x.p), top=rows.slice(0,25), cols=curCat().facts.concat(['unros','orph','fp']).filter((k,i,a)=>a.indexOf(k)===i).slice(0,5);
-  const md=rows.length+" neighbourhood"+(rows.length===1?"":"s")+" match your choices (entry model: "+(mod&&mod.v?mod.t:"any")+"; sub-region: "+(regionSel||"all")+"), ranked by: "+R.lab.toLowerCase()+"."+
+  const md=rows.length+" neighbourhood"+(rows.length===1?"":"s")+" in "+(regionSel||"all sub-regions")+", ranked by: "+R.lab.toLowerCase()+"."+
     (rows.length>top.length?" The top "+top.length+" are below; the file holds all "+rows.length+" with every statistic.":" The file holds every statistic.")+"\n\n"+
     chatMdTable(["#","Neighbourhood","Sub-region"].concat(cols.map(k=>FACTS[k].cap.charAt(0).toUpperCase()+FACTS[k].cap.slice(1))),
       top.map((p,k)=>[k+1,chatSeen(p).name,p.subregion].concat(cols.map(c=>factText(FACTS[c],FACTS[c].val(p))))));
@@ -2452,9 +2447,9 @@ function chatMdAbout(){
 }
 function chatMdHowTo(){
   return {files:[], md:"**How to use Market Explorer**\n\n"+
-    "1. **Narrow it down (left panel).** Pick a sub-region and how you would start: any way, a retiring practice, your own fee-for-service clinic, or a new capitation practice. The map dims every neighbourhood that does not match.\\n"+
-    "2. **Rank by a fact.** *Rank by* orders the list by one fact, grouped under headings (patients without a doctor, retiring doctors, competition, growth, women’s health and so on). The big number on each row is that fact; the small tags are related facts.\\n"+
-    "3. **Read the map.** Colour follows the fact you ranked by: redder is nearer the top of the list. The dots are government-approved capitation sites, hospitals and women’s-health clinics; switch them on and off in the legend.\\n"+
+    "1. **Narrow it down (left panel).** Pick a sub-region to focus on one part of the city. The map dims every neighbourhood outside it.\n"+
+    "2. **Rank by a fact.** *Rank by* orders the list by one fact, grouped under headings (patients without a doctor, retiring doctors, competition, growth, women’s health and so on). The big number on each row is that fact; the small tags are related facts.\n"+
+    "3. **Read the map.** Colour follows the fact you ranked by: redder is nearer the top of the list. The dots are government-approved capitation sites, hospitals and women’s-health clinics; switch them on and off in the legend.\n"+
     "4. **Open a neighbourhood.** Click one in the list or on the map. Its panel shows the gap you would fill, the watch-outs, every statistic against the city norm, and a cash-flow calculator you can edit.\n"+
     "5. **Ask here.** Type a question, or use the shortcuts that appear above the box when a neighbourhood is open. Answers come only from this site’s data, tables can be downloaded, and names in an answer open that neighbourhood.\n\n"+
     "Tip: “See the full ranking in the chat” under the list gives every matching neighbourhood as a table with a spreadsheet."};
