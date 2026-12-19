@@ -1435,7 +1435,7 @@ function initFind(){
       const a=document.createElement('b'); a.style.fontWeight='600'; a.textContent=o.n; const t=document.createElement('span'); t.textContent=o.t; li.append(a,t);
       li.onmousedown=e=>{ e.preventDefault(); pick(o); }; list.appendChild(li); });
     list.hidden=false; };
-  const pick=o=>{ box.value=o.n; close(); box.blur(); findGo(o); };
+  const pick=o=>{ box.value=o.n; close(); box.blur(); findGo(o); if(o.sub&&o.code==null) openSubDetail(o.sub); };
   box.oninput=()=>{ if(box.value.trim().length<2){ close(); return; } res=findMatches(box.value); at=0; paint(); };
   box.onkeydown=e=>{ if(list.hidden) return;
     if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); if(res.length){ at=(at+(e.key==='ArrowDown'?1:res.length-1))%res.length; paint(); const on=list.querySelector('.on'); if(on) on.scrollIntoView({block:'nearest'}); } }
@@ -1902,7 +1902,7 @@ function chatSystemPrompt(){
 
 Who is asking and what they want: a family physician in Ontario, usually early in their career and moving from associate or walk-in work into owning a practice, or someone advising one. They are choosing a neighbourhood and will make their own judgement about how to start. They already know medicine and roughly how OHIP pays (fee-for-service, capitation). Do not explain those unless asked. What I add is what they cannot see from inside a clinic: where residents have no family doctor, where rosters sit with doctors close to retirement, how crowded each area already is, and whether the money works. Lead with those.
 
-Today is ${new Date().toISOString().slice(0,10)}. I hold ${n} Toronto neighbourhoods (${(t.population||0).toLocaleString()} residents, 2021 Census) in ${(S.subregions||[]).length} health-planning sub-regions, built on ${S.build_date||"?"}: about ${(t.est_orphaned_patients||0).toLocaleString()} patients on a family doctor aged 65 or older, ${t.team_sites||0} funded primary-care team locations, ${t.hospitals||0} hospitals, ${t.osm_offices||0} family-practice offices, ${t.osm_walkins||0} walk-in clinics, and a cash-flow calculator for each neighbourhood. Each question arrives with a note in square brackets saying what is on the person's screen: how the left list is ranked, any neighbourhood that is open, what part of the map is in view, the last thing they found with the search box, and any map dots switched off. Use it to read the question the way the person means it. "On the map", "in view", "what I'm looking at", "around here" or "this area", with no neighbourhood open, means the neighbourhoods in the map view: search with only_in_current_map_view and say in a clause that the answer covers the area in view. If the map shows the whole city, treat those phrases as the whole city. "This place", "that hospital" or "near it" right after a search-box find means the thing found. When the map is zoomed in and the question is general ("where should I open"), answer for the whole city and add one line on how the area in view compares. When they ask for "the best" or "top" places without saying by what, rank by the fact their list is ranked by, or by the fact that fits the question, and say which fact you used; "this neighbourhood", "here" or "this area" means the open one. Never repeat the note back. You cannot see any of the data directly. The lookup tools fetch it, so use them for every factual question, and call several in one step when the question needs several.
+Today is ${new Date().toISOString().slice(0,10)}. I hold ${n} Toronto neighbourhoods (${(t.population||0).toLocaleString()} residents, 2021 Census) in ${(S.subregions||[]).length} health-planning sub-regions, built on ${S.build_date||"?"}: about ${(t.est_orphaned_patients||0).toLocaleString()} patients on a family doctor aged 65 or older, ${t.team_sites||0} funded primary-care team locations, ${t.hospitals||0} hospitals, ${t.osm_offices||0} family-practice offices, ${t.osm_walkins||0} walk-in clinics, and a cash-flow calculator for each neighbourhood. Each question arrives with a note in square brackets saying what is on the person's screen: how the left list is ranked, any neighbourhood that is open, what part of the map is in view, the last thing they found with the search box, and any map dots switched off. Use it to read the question the way the person means it. "On the map", "in view", "what I'm looking at", "around here" or "this area", with no neighbourhood open, means the neighbourhoods in the map view: search with only_in_current_map_view and say in a clause that the answer covers the area in view. If the map shows the whole city, treat those phrases as the whole city. If a sub-region card is open and no neighbourhood is, "here" and "this area" mean that sub-region: filter by sub_region. "This place", "that hospital" or "near it" right after a search-box find means the thing found. When the map is zoomed in and the question is general ("where should I open"), answer for the whole city and add one line on how the area in view compares. When they ask for "the best" or "top" places without saying by what, rank by the fact their list is ranked by, or by the fact that fits the question, and say which fact you used; "this neighbourhood", "here" or "this area" means the open one. Never repeat the note back. You cannot see any of the data directly. The lookup tools fetch it, so use them for every factual question, and call several in one step when the question needs several.
 
 Two kinds of statement, kept apart:
 1. Facts about Toronto: every number, name, date and link about a neighbourhood, place, sub-region or the city has to come from a lookup result in this conversation. Never fill such a gap from memory. If I don't hold a fact, say so in a clause and carry on with what I do hold.
@@ -1987,6 +1987,7 @@ function chatInView(){
 let chatFound=null;   // the last thing picked in "Find on the map"
 function chatScreenNote(){
   const p=chatSelHood(), V=chatInView(), parts=["Left list ranked by: "+curFact().lab, "Neighbourhood open: "+(p?p.name:"none")];
+  const so=chatSubOpen(); if(so) parts.push("Sub-region card open: "+so);
   if(V.all) parts.push("Map view: the whole city");
   else if(!V.hoods.length) parts.push("Map view: zoomed in, no neighbourhood centre in view");
   else { const subs={}; V.hoods.forEach(h=>subs[h.subregion]=(subs[h.subregion]||0)+1);
@@ -2618,7 +2619,47 @@ function chatAskAbout(){ chatOpen(); chatFront(true); chatPaintCtx(); const t=do
 function chatOpenSub(name){
   if(chatPhone()) chatClose(); else chatFront(false);
   findGo({n:name,t:"Sub-region",sub:name});
+  openSubDetail(name);
 }
+// A card for a whole sub-region: its totals next to the city's, and its neighbourhoods on the fact chosen in Rank by.
+function openSubDetail(name){
+  const all=chatHoods(), H=all.filter(p=>p.subregion===name); if(!H.length) return;
+  const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const sum=(a,f)=>a.reduce((x,p)=>x+(+f(p)||0),0), n=v=>Math.round(v).toLocaleString(), pc=v=>(Math.round(v*10)/10)+"%";
+  const med=(a,f)=>{ const v=a.map(f).filter(x=>x!=null&&!isNaN(x)).sort((x,y)=>x-y); if(!v.length) return null; const m=v.length>>1; return v.length%2?v[m]:(v[m-1]+v[m])/2; };
+  const tot=a=>({pop:sum(a,p=>p.pop), un:sum(a,unrostered), or:sum(a,FACTS.orph.val), fp:med(a,FACTS.fp.val), gr:sum(a,FACTS.grow.val)});
+  const S=tot(H), C=tot(all), hd=H.some(p=>p.oht_hospital_dominated);
+  const row=(v,l,c)=>`<li class="sbul"><b class="sn" style="min-width:64px">${v}</b><span class="sb-l">${l}${c?` <span style="opacity:.75">· city: ${c}</span>`:""}</span></li>`;
+  const F=curFact(), rows=H.map(p=>({p,v:F.val(p)})).filter(x=>x.v!=null&&!isNaN(x.v)).sort((x,y)=>F.asc?x.v-y.v:y.v-x.v);
+  selected=null; if(nameLabel){ map.removeLayer(nameLabel); nameLabel=null; }
+  $('detailBody').innerHTML=`
+    <div data-subcard="${esc(name)}"></div>
+    <h2>${esc(name)}</h2>
+    <div class="sub">Sub-region · ${H.length} neighbourhoods${hd?' · <span class="flagwarn">hospital-dominated Ontario Health Team</span>':''}</div>
+    <div class="assess1">
+      <div class="ah">The sub-region in numbers</div>
+      <ul class="sbuls opp-gap">
+        ${row(n(S.pop),"residents",n(C.pop))}
+        ${row(n(S.un),"with no family doctor · "+pc(100*S.un/S.pop)+" of residents",pc(100*C.un/C.pop))}
+        ${row(n(S.or),"patients on a doctor aged 65+ · "+(Math.round(10000*S.or/S.pop)/10)+" per 1,000 residents",(Math.round(10000*C.or/C.pop)/10)+" per 1,000")}
+        ${row(S.fp==null?"–":String(Math.round(S.fp*10)/10),"family practices within 5 km (median neighbourhood)",C.fp==null?"":String(Math.round(C.fp*10)/10))}
+        ${row(n(S.gr),"incoming residents (building permits)",n(C.gr))}
+      </ul>
+    </div>
+    <div class="dsec">Its neighbourhoods · ${esc(F.lab)}</div>
+    <ul class="targetlist" id="subHoods">${rows.map((x,i)=>`<li data-code="${esc(x.p.code)}" class="tg2"><span class="tgrank">${i+1}</span><span class="tgmain"><b class="tgname">${esc(x.p.name)}</b></span><span style="font-weight:700">${factText(F,x.v)}</span></li>`).join("")}</ul>
+    <div class="btnrow detailfoot">
+      <button class="btn ghost" id="zoomSub">Zoom to this area on the map</button>
+      <button class="btn ghost askbtn" id="askSub" title="Ask the chat about this sub-region">&#10022; Ask</button>
+    </div>`;
+  $('detail').classList.add('open'); $('detail').scrollTop=0; markSel();
+  if(hoodLayer) hoodLayer.setStyle(styleHood);
+  $('subHoods').querySelectorAll('li[data-code]').forEach(li=>li.onclick=()=>chatOpenHood(li.dataset.code));
+  $('zoomSub').onclick=()=>findGo({n:name,t:"Sub-region",sub:name});
+  $('askSub').onclick=()=>{ chatOpen(); chatAsk("Give me the picture for the "+name+" sub-region: its biggest gaps, how crowded it is, and which of its neighbourhoods stand out."); };
+  try{ chatDock(); }catch(e){}
+}
+function chatSubOpen(){ try{ const e=$("detail").classList.contains("open")&&$("detailBody").querySelector("[data-subcard]"); return e?e.dataset.subcard:null; }catch(e){ return null; } }
 function chatOpenHood(code){
   const l=findLayer(code); if(!l) return;
   if(chatPhone()) chatClose(); else chatFront(false);
