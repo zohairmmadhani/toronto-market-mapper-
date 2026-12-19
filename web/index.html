@@ -2138,6 +2138,7 @@ function chatHoodDetail(a){
 // One digest of the whole dataset for broad questions. Built once per page load.
 let CHAT_PATTERNS=null;
 function chatPatterns(){
+  chatHoods().forEach(chatSeen);   // the digest names neighbourhoods from the whole dataset, so all of them can link
   if(CHAT_PATTERNS) return CHAT_PATTERNS;
   const H=chatHoods(), R1=v=>v==null?null:Math.round(v*10)/10, R=Math.round, sum=a=>a.reduce((x,y)=>x+(+y||0),0);
   const med=a=>{ a=a.filter(v=>v!=null&&Number.isFinite(+v)).map(Number).sort((x,y)=>x-y); if(!a.length) return null; const m=a.length>>1; return a.length%2?a[m]:(a[m-1]+a[m])/2; };
@@ -2465,7 +2466,6 @@ function chatMarkdown(src){
 }
 // Turn neighbourhood names that came back from a lookup into links that open them on the map.
 function chatLinkOrgs(el){
-  if(!chatOrgIds.size) return;
   // sub-region names link too; they zoom the map to that part of the city
   const subs=new Set(chatHoods().map(p=>p.subregion).filter(Boolean));
   const names=[...new Set([...chatOrgIds.keys(),...subs])].sort((a,b)=>b.length-a.length), letter=/[A-Za-z0-9À-ÿ]/;
