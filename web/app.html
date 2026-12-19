@@ -381,6 +381,15 @@ header,.rail,.detail,.card,.mapctl{backdrop-filter:blur(16px) saturate(1.2);-web
 
 /* ---- left panel: dropdown filters, entry-model tabs, rank-by list ---- */
 .lpgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.findcard{position:relative;z-index:5;overflow:visible}
+.findwrap{position:relative;margin-top:5px}
+#findBox{width:100%;box-sizing:border-box;font:600 13px Inter,system-ui,sans-serif;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:inherit;outline:none;text-overflow:ellipsis}
+#findBox:focus{border-color:var(--accent)}
+.findlist{position:absolute;left:0;right:0;top:calc(100% + 4px);margin:0;padding:4px;list-style:none;background:var(--bg);border:1px solid var(--line);border-radius:10px;max-height:300px;overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.45);z-index:20}
+.findlist li{display:flex;justify-content:space-between;gap:10px;align-items:baseline;padding:7px 9px;border-radius:7px;cursor:pointer;font-size:13px}
+.findlist li.on,.findlist li:hover{background:var(--panel2)}
+.findlist li span{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);white-space:nowrap}
+.findlist li.none{cursor:default;color:var(--muted)}
 .lplab{display:block;font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
 .lplab select{margin-top:5px;font-size:13px;font-weight:600;padding:8px 9px;text-transform:none;letter-spacing:0;font-family:Inter,system-ui,sans-serif}
 .lpseg{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
@@ -580,6 +589,13 @@ body.no-chat #chatBtn,body.no-chat .askbtn{display:none}
   <div class="main">
     <aside class="rail" id="rail">
       <button type="button" id="railMini" title="Show the ranked list"><span class="rm-ic">&#9776;</span><span class="rm-t">Ranking</span><span class="rm-ic">&rsaquo;</span></button>
+      <div class="card findcard">
+        <label class="lplab" for="findBox">Find on the map</label>
+        <div class="findwrap">
+          <input id="findBox" type="search" autocomplete="off" spellcheck="false" placeholder="Neighbourhood, sub-region, hospital or clinic">
+          <ul id="findList" class="findlist" hidden></ul>
+        </div>
+      </div>
       <div class="card">
         <div class="lphead"><span class="lptitle">Opportunities</span><span class="lpcount" id="tgCount"></span></div>
         <label class="lplab">Rank by<select id="rankSel"></select></label>
@@ -764,7 +780,7 @@ function renderDesigner(){
   const esc=t=>String(t).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
   if($('regionSel')) $('regionSel').innerHTML=`<option value="">All sub-regions</option>`+subs.map(n=>`<option value="${esc(n)}"${regionSel===n?' selected':''}>${esc(n)} (${cnt(n)})</option>`).join('');
   if($('regionSel')) $('regionSel').onchange=e=>{ regionSel=e.target.value; applyDesign(); };
-  paintRankSel();
+  paintRankSel(); initFind();
   $('rankSel').onchange=e=>{ rankSel=e.target.value; catSel=(CATS.find(c=>c.facts.includes(rankSel))||CATS[0]).k;
     WHOK.forEach(x=>WEIGHTS[x]=0); if(WHOK.includes(catSel)) WEIGHTS[catSel]=1;   // the neighbourhood panel orders its statistics for the same theme
     applyDesign(); };
@@ -1372,6 +1388,53 @@ function fitVisible(bounds,maxZoom){
   if(W-left-right<160){ left=desk&&r?46:0; right=0; }   // no usable strip: fit to the whole map instead
   const o={paddingTopLeft:[left+30,40],paddingBottomRight:[right+30,40]}; if(maxZoom) o.maxZoom=maxZoom;
   map.fitBounds(bounds,o);
+}
+// ---- "Find on the map": neighbourhoods, sub-regions and named places held in the data ----
+let FIND_IDX=null, findMarker=null;
+function findIndex(){
+  if(FIND_IDX) return FIND_IDX;
+  const out=[], F=DATA.facilities||{};
+  hoodLayer.eachLayer(l=>{ const p=l.feature.properties; out.push({n:p.name, t:'Neighbourhood', code:p.code}); });
+  [...new Set(DATA.hoods.features.map(f=>f.properties.subregion).filter(Boolean))].sort().forEach(n=>out.push({n, t:'Sub-region', sub:n}));
+  const KIND={fht:'Family health team',chc:'Community health centre',npl:'Nurse-practitioner clinic',hospital:'Hospital'};
+  (F.facilities||[]).forEach(x=>{ if(x.name) out.push({n:x.name, t:KIND[x.kind]||'Funded site', ll:[x.lat,x.lon]}); });
+  [['osm_offices','Family practice'],['osm_walkins','Walk-in clinic'],['women_supply','Women’s-health clinic'],['ltc','Long-term care']].forEach(([k,t])=>
+    (F[k]||[]).forEach(x=>{ if(x.name) out.push({n:x.name, t, ll:[x.lat,x.lon]}); }));
+  out.forEach(o=>o.k=o.n.toLowerCase());
+  return FIND_IDX=out;
+}
+function findMatches(q){
+  q=q.trim().toLowerCase(); if(q.length<2) return [];
+  const rank=o=>(o.t==='Neighbourhood'?0:o.t==='Sub-region'?1:2)*10+(o.k.startsWith(q)?0:o.k.split(/[\s\-\/]+/).some(w=>w.startsWith(q))?1:2);
+  return findIndex().filter(o=>o.k.includes(q)).sort((a,b)=>rank(a)-rank(b)||a.n.localeCompare(b.n)).slice(0,12);
+}
+function findGo(o){
+  if(findMarker){ map.removeLayer(findMarker); findMarker=null; }
+  if(o.code!=null){ const l=findLayer(o.code); if(l){ hoodPick(); openDetail(l.feature.properties); fitVisible(l.getBounds(),14); } }
+  else if(o.sub){ let b=null; hoodLayer.eachLayer(l=>{ if(l.feature.properties.subregion===o.sub) b=b?b.extend(l.getBounds()):L.latLngBounds(l.getBounds().getSouthWest(),l.getBounds().getNorthEast()); }); if(b) fitVisible(b); }
+  else if(o.ll){ fitVisible(L.latLng(o.ll).toBounds(1400),15);
+    findMarker=L.circleMarker(o.ll,{radius:9,color:'#fff',weight:2,fillColor:'#38bdf8',fillOpacity:.95}).addTo(map);
+    const d=document.createElement('div'); d.innerHTML='<b></b><br><span></span>'; d.querySelector('b').textContent=o.n; d.querySelector('span').textContent=o.t;
+    findMarker.bindPopup(d).openPopup(); }
+}
+function initFind(){
+  const box=$('findBox'), list=$('findList'); if(!box) return;
+  let res=[], at=0;
+  const close=()=>{ list.hidden=true; list.innerHTML=''; };
+  const paint=()=>{ list.innerHTML='';
+    if(!res.length){ const li=document.createElement('li'); li.className='none'; li.textContent='No match. Try a neighbourhood, sub-region, hospital or clinic name.'; list.appendChild(li); }
+    res.forEach((o,i)=>{ const li=document.createElement('li'); if(i===at) li.className='on';
+      const a=document.createElement('b'); a.style.fontWeight='600'; a.textContent=o.n; const t=document.createElement('span'); t.textContent=o.t; li.append(a,t);
+      li.onmousedown=e=>{ e.preventDefault(); pick(o); }; list.appendChild(li); });
+    list.hidden=false; };
+  const pick=o=>{ box.value=o.n; close(); box.blur(); findGo(o); };
+  box.oninput=()=>{ if(box.value.trim().length<2){ close(); return; } res=findMatches(box.value); at=0; paint(); };
+  box.onkeydown=e=>{ if(list.hidden) return;
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); if(res.length){ at=(at+(e.key==='ArrowDown'?1:res.length-1))%res.length; paint(); const on=list.querySelector('.on'); if(on) on.scrollIntoView({block:'nearest'}); } }
+    else if(e.key==='Enter'){ e.preventDefault(); if(res[at]) pick(res[at]); }
+    else if(e.key==='Escape'){ close(); } };
+  box.onfocus=()=>{ if(box.value.trim().length>=2){ res=findMatches(box.value); at=0; paint(); } };
+  box.onblur=()=>setTimeout(close,120);
 }
 function findLayer(code){let found=null;hoodLayer.eachLayer(l=>{if(l.feature.properties.code===code)found=l;});return found;}
 // the current #1-ranked visible neighbourhood (same sort as the left list)
