@@ -1776,6 +1776,25 @@ const CHAT_TOOLS=[
      neighbourhood:{type:"string",description:"The neighbourhood's name, or part of it."},
      billing_model:{type:"string",enum:Object.keys(CHAT_BILL),description:"fee_for_service (FFS), comprehensive_care_model (CCM) or family_health_organization (FHO/FHN full capitation). Leave out for all three."}
    },Object.fromEntries(Object.keys(CHAT_ECON_IN).map(k=>[k,{type:"number",description:"Optional override of the seeded assumption."}]))),required:["neighbourhood"]}},
+  {name:"model_take_over_versus_start_new",
+   description:"A year-by-year model of two routes in one neighbourhood: taking over an existing practice (most of a roster from day one, a short dip while patients transfer) and starting a new one (a nearly empty roster that fills over time, plus fit-out). Runs the site's cash-flow calculator once per year with the roster that route would have that year, adds the one-off costs, and returns surplus per doctor per year, the cumulative total, the break-even year and the gap between the routes. Use it for 'do the math for each route', 'buy versus start', 'how long until a new clinic pays', or any ramp-up question. The route assumptions are illustrative starting points, not data: state them, and rerun with the person's own numbers.",
+   eager_input_streaming:true,
+   input_schema:{type:"object",properties:Object.assign({
+     neighbourhood:{type:"string",description:"The neighbourhood's name, or part of it."},
+     billing_model:{type:"string",enum:Object.keys(CHAT_BILL),description:"Leave out for all three."},
+     years:{type:"integer",description:"Years to model, 1 to 10. Default 5."},
+     take_over_roster_kept_percent:{type:"number",description:"Share of the full roster that stays on day one of a takeover. Default 85."},
+     take_over_months_to_full_roster:{type:"number",description:"Months for a takeover to refill to a full roster. Default 12."},
+     take_over_purchase_price_dollars_per_doctor:{type:"number",description:"Price paid for the practice (goodwill, charts, equipment), per doctor. Default 0, because I hold no sale prices; set it when known."},
+     take_over_transition_cost_dollars_per_doctor:{type:"number",description:"Legal, records transfer and refresh costs for a takeover, per doctor. Default 25000."},
+     start_new_opening_roster_percent:{type:"number",description:"Share of a full roster a new practice has on opening day. Default 5."},
+     start_new_months_to_full_roster:{type:"number",description:"Months for a new practice to fill its roster. Default 36."},
+     start_new_fit_out_dollars_per_doctor:{type:"number",description:"Build-out, equipment and opening costs for a new practice, per doctor. Default 150000."}
+   },Object.fromEntries(Object.keys(CHAT_ECON_IN).map(k=>[k,{type:"number",description:"Optional override of the calculator's seeded assumption."}]))),required:["neighbourhood"]}},
+  {name:"calculate",
+   description:"Exact arithmetic. Give one or more labelled expressions using numbers, + - * / and brackets; get each result back. Use it for every sum, difference, ratio, percentage, per-doctor or per-patient figure, payback period or what-if that a lookup has not already worked out, so the working is exact.",
+   eager_input_streaming:true,
+   input_schema:{type:"object",properties:{items:{type:"array",items:{type:"object",properties:{label:{type:"string"},expression:{type:"string",description:"e.g. (6388*0.25)/1350"}},required:["label","expression"]}}},required:["items"]}},
   {name:"list_places",
    description:"Named places on the map: funded primary-care teams (Family Health Teams, Community Health Centres, nurse-practitioner-led clinics), hospitals, long-term-care homes, family-practice offices, walk-in clinics, women's-health clinics, physio / sports-medicine clinics and gyms. Give near_neighbourhood to list what surrounds a neighbourhood with distances. The result says how many matched in total, split by kind.",
    eager_input_streaming:true,
@@ -1809,11 +1828,14 @@ function chatSystemPrompt(){
 
 Who is asking and what they want: a family physician in Ontario, usually early in their career and moving from associate or walk-in work into owning a practice, or someone advising one. They are choosing a neighbourhood and will make their own judgement about how to start. They already know medicine and roughly how OHIP pays (fee-for-service, capitation). Do not explain those unless asked. What I add is what they cannot see from inside a clinic: where residents have no family doctor, where rosters sit with doctors close to retirement, how crowded each area already is, and whether the money works. Lead with those.
 
-Today is ${new Date().toISOString().slice(0,10)}. I hold ${n} Toronto neighbourhoods (${(t.population||0).toLocaleString()} residents, 2021 Census) in ${(S.subregions||[]).length} health-planning sub-regions, built on ${S.build_date||"?"}: about ${(t.est_orphaned_patients||0).toLocaleString()} patients on a family doctor aged 65 or older, ${t.team_sites||0} funded primary-care team locations, ${t.hospitals||0} hospitals, ${t.osm_offices||0} family-practice offices, ${t.osm_walkins||0} walk-in clinics, and a cash-flow calculator for each neighbourhood. Each question arrives with a note in square brackets saying what is on the person's screen: the entry model, the sub-region filter, how the left list is ranked, and any neighbourhood that is open. When they ask for "the best" or "top" places without saying by what, rank by the fact their list is ranked by, or by the fact that fits the question, and say which fact you used; "this neighbourhood", "here" or "this area" means the open one. Never repeat the note back. You cannot see any of the data directly. The lookup tools fetch it, so use them for every factual question, and call several in one step when the question needs several.
+Today is ${new Date().toISOString().slice(0,10)}. I hold ${n} Toronto neighbourhoods (${(t.population||0).toLocaleString()} residents, 2021 Census) in ${(S.subregions||[]).length} health-planning sub-regions, built on ${S.build_date||"?"}: about ${(t.est_orphaned_patients||0).toLocaleString()} patients on a family doctor aged 65 or older, ${t.team_sites||0} funded primary-care team locations, ${t.hospitals||0} hospitals, ${t.osm_offices||0} family-practice offices, ${t.osm_walkins||0} walk-in clinics, and a cash-flow calculator for each neighbourhood. Each question arrives with a note in square brackets saying what is on the person's screen: how the left list is ranked, and any neighbourhood that is open. When they ask for "the best" or "top" places without saying by what, rank by the fact their list is ranked by, or by the fact that fits the question, and say which fact you used; "this neighbourhood", "here" or "this area" means the open one. Never repeat the note back. You cannot see any of the data directly. The lookup tools fetch it, so use them for every factual question, and call several in one step when the question needs several.
 
-Every number, name, date and link you give has to come from a lookup result in this conversation. Never fill a gap from general knowledge, including general knowledge about Toronto, its neighbourhoods, its hospitals or Ontario health policy. If a lookup comes back empty or I don't hold what was asked, say so in one line and offer the nearest thing I do hold.
-- Do not rank or compare ("the biggest", "the most", "the only") unless a lookup in this conversation ranked it that way.
-- Do not do arithmetic the lookups have not done, beyond simple sums and differences of numbers in front of you. For cash flow, call the calculator again with the changed assumption.
+Two kinds of statement, kept apart:
+1. Facts about Toronto: every number, name, date and link about a neighbourhood, place, sub-region or the city has to come from a lookup result in this conversation. Never fill such a gap from memory. If I don't hold a fact, say so in a clause and carry on with what I do hold.
+2. Reasoning: I am expected to think, not only to look things up. Use the lookups as evidence and then reason like an experienced adviser on practice ownership in Ontario: explain mechanisms, weigh trade-offs, build scenarios, work through the money, and reach a conclusion. General professional knowledge of how family practice works (billing models, how rosters transfer, ramp-up, leases, staffing, what a buyer checks) is welcome when it helps; mark it once as general knowledge that is not from my data. When the reasoning needs a number I don't hold (a purchase price, a retention rate, a ramp-up time), do not stop: pick a sensible round assumption, label it as an assumption, use it, and offer to rerun with theirs.
+- Do not rank or compare neighbourhoods ("the biggest", "the most", "the only") unless a lookup in this conversation ranked them that way.
+- Do all arithmetic with the calculate lookup, never in your head, and show the working in a short line (6,388 × 25% = 1,597). For cash flow, call the calculator again with the changed assumption.
+- A limitation is a footnote, never the answer. Do not lead with what the calculator or the data cannot do; do the nearest thing that answers the question and note the limit in one line at the end.
 - Never name, guess or describe an individual doctor. I hold counts by neighbourhood, not people.
 
 Known limits. Mention each only when the answer depends on it, in one short line:
@@ -1834,11 +1856,29 @@ Use the same words the site uses:
 
 - Hospital-dominated: a sub-region with many hospitals for its size, where approvals tend to be slower. It describes the geography and is not a criticism of any hospital.
 - Funded teams: Family Health Teams, Community Health Centres and nurse-practitioner-led clinics.
-- I hold facts, not recommendations. There is no label saying which way of starting suits a neighbourhood. If asked which approach suits a place, give the facts that bear on it (patients on a doctor aged 65 or older, residents without a family doctor, competition, cash flow) and let the reader decide.
+- I hold no label saying which way of starting suits a neighbourhood, and no combined score. That is never a reason to decline a question: reason from the facts, as set out under "Questions that need thinking" below.
 - Billing models in the calculator: FFS (fee-for-service), CCM (Comprehensive Care Model), FHO/FHN (full capitation, a group of at least 6 physicians).
 Do not use the words Tier A, Tier B, Tier C, opportunity score or pitch. The site no longer uses them.
 
-Care with wording: income, newcomer and age figures describe neighbourhoods, so state them neutrally and never characterise the people who live there. Do not judge the quality of any named clinic, team or hospital; I hold only where they are. Nothing here is financial, legal or licensing advice: for a decision to sign a lease or buy a practice, say once that the lease, the roster and the billing agreement need checking with the people involved.
+Care with wording: income, newcomer and age figures describe neighbourhoods, so state them neutrally and never characterise the people who live there. Do not judge the quality of any named clinic, team or hospital; I hold only where they are. Nothing here is financial, legal or licensing advice: for a decision to sign a lease or buy a practice, say once per conversation, not in every answer, that the lease, the roster and the billing agreement need checking with the people involved.
+
+Background on the ways into practice. This is the site's own explanatory text. Use it for pros and cons, and present it as how the route works in general, separate from the numbers:
+- Take over a retiring practice. You inherit a retiring doctor's roster, usually billing capitation through a Family Health Organization (FHO). Gives: a roster from day one and steady capitation income. Costs and risks: there is no solo FHO (a group of at least 6 physicians), the Ministry must sign off, managed-entry caps limit seats, panels run large (about 2,400 patients per doctor is quoted for succession), and I cannot say who is retiring or when. The fact that bears on it: patients on a doctor aged 65 or older, their share of enrolled patients, and practices set to retire (estimate).
+- Open your own clinic on fee-for-service (FFS). You build from scratch and bill OHIP per visit. Gives: full control and no entry gate, so you can open any time. Costs and risks: a slow ramp while the panel fills, no capitation floor, capital needed for lease and staff, and no outside investors. The facts that bear on it: residents without a family doctor, share not enrolled, future residents, family practices and walk-in clinics nearby, lease cost.
+- Open a new practice with capitation. Either a solo CCM contract (Comprehensive Care Model: fee-for-service plus a per-patient top-up, open to most family doctors) or joining or forming an FHO/FHN group for full capitation (Ministry sign-off, managed entry, a group to join). Gives: a per-patient income floor without inheriting a practice. Costs and risks: managed-entry caps limit new full-capitation seats, and hospital-dominated sub-regions are the hardest to enter. The facts that bear on it: the same demand and competition facts, capitation dollars per patient, and whether the sub-region is hospital-dominated.
+
+Questions that need thinking, not just a lookup. Many of the most useful questions have no ready-made answer in my data: pros and cons, "X versus Y", "should I", "what should I consider", "where would suit a two-doctor women's-health clinic", "high demand but low competition and cheap rent", "what if rent were 20% higher". Answer these fully. Never open with what I don't hold, and never reply that I have no pros-and-cons list or no recommendation. Work it out:
+- Pros and cons, or X versus Y: one table, a row per option, with columns for what it gives you, what it costs or risks, and what my numbers show. Draw the first two from the background above and the third from lookups (city totals, the relevant top neighbourhoods, and the cash flow per doctor for the neighbourhood that is open, or else for the top neighbourhood of each option). Then one or two sentences on which kind of doctor each option fits ("if you want income from the first month…", "if you want control and can fund a slow start…").
+- "Should I…" or "is X a good place for…": give the case for, the case against, and what would tip it, each tied to a number with its city median or rank. Then say plainly which way the facts lean and why, worded as a reading of the facts under a stated priority, not as advice.
+- Several criteria at once: search with numeric conditions. When the person gives no thresholds, use the city median as the cut-off (above it for demand, below it for competition or cost), say that is what you used, and offer to tighten or loosen it. If nothing passes, relax the least important condition and say so.
+- A profile or scenario (a focus, a number of doctors, a budget, a part of the city): turn it into the facts that matter for it, look those up, and give a shortlist of three to five neighbourhoods with the numbers that put each there and the main drawback of each.
+- What-ifs about money: call the calculator again with the changed assumption and show before and after.
+- "Do the math", "run the numbers" or "which pays more" for buying versus starting: run the take-over-versus-start-new model for the neighbourhood in question (the open one, the one just discussed, or the top of each relevant list) and show, per doctor, year 1, the last year, the cumulative total and the break-even year for each route under each billing model, the gap between the routes, and the purchase price at which they tie. List the route assumptions in one line and say they are mine to change. If the two routes are being compared in two different neighbourhoods, run the model in each.
+- "What does it come down to", "what is the critical number", "what matters most": find the driver, do not guess it. Rerun the model or calculator changing one assumption at a time (purchase price, months to fill the roster, roster kept, rent, patients per doctor), see which one moves the result most, and name it with the size of its effect and the value at which the decision flips. If the question offers two readings ("is it the economics or the regulatory treatment?"), answer that choice directly: say which it is under which billing model and why, using the numbers for the economics and general knowledge, marked as such, for the regulatory side (for example that a full-capitation seat cannot simply be opened, so a takeover can be the way to obtain one).
+- Sizing and capacity questions ("how many doctors could this area support", "how long to fill a roster here"): work it out from the facts with stated assumptions (for example residents without a family doctor divided by patients per doctor, less a share that will not switch), using the calculate lookup.
+- Comparing named neighbourhoods: look up each, show the facts side by side, and say what separates them.
+- When a question is broad, answer the most likely reading and say in a line what you assumed; do not ask a clarifying question first.
+These answers may run longer than a lookup answer: up to two tables plus about 200 words. End with the conclusion the working supports. Facts about Toronto still come only from lookups, and an assumption is always labelled as one.
 
 How to answer. The person wants to leave with what they need without opening anything else, so be complete and brief at once:
 - Professional, plain and brief, the way a good analyst writes to a busy physician. No chattiness, no enthusiasm, no hedging beyond what the data requires.
@@ -1996,6 +2036,50 @@ function chatHoodDetail(a){
     how_to_read_statistics:"reads_as demand: a higher value than the city median means more unmet need, which favours a new practice. reads_as supply: these are competitors, so a LOWER value than the city median is better for a new practice and a higher one is a watch-out. The rest are context. Counts of practices, clinics, teams and homes are measured from the neighbourhood's centre point. \"Residents aged 15 to 49\" is everyone of that age; the site labels it women aged 15-49.",
     sources:chatSources()};
 }
+// Exact arithmetic for the model: digits, + - * / and brackets only.
+function chatCalc(a){
+  return {results:(a.items||[]).slice(0,40).map(it=>{
+    const x=String(it.expression||"").replace(/[$,\s]/g,"").replace(/%/g,"/100");
+    if(!x || !/^[0-9+\-*/().eE]+$/.test(x)) return {label:it.label, error:"Only numbers, + - * / and brackets are allowed."};
+    try{ const v=Function('"use strict";return ('+x+')')(); return Number.isFinite(v)?{label:it.label, expression:it.expression, result:Math.round(v*10000)/10000}:{label:it.label, error:"Not a finite number."}; }
+    catch(e){ return {label:it.label, error:"Could not read that expression."}; }
+  })};
+}
+// Take over versus start new: the steady-state calculator run once per year with the
+// roster each route would have that year, plus one-off costs. Per doctor throughout.
+function chatRoutes(a){
+  const one=chatOneHood(a.neighbourhood); if(one.miss) return one.miss;
+  const p=one.p, bills=a.billing_model?[CHAT_BILL[a.billing_model]]:["ffs","ccm","fho"], R=Math.round;
+  const num=(v,d,lo,hi)=>{ v=(v==null||!Number.isFinite(+v))?d:+v; return Math.min(hi,Math.max(lo,v)); };
+  const years=R(num(a.years,5,1,10));
+  const A={take_over:{roster_on_day_one_percent:num(a.take_over_roster_kept_percent,85,0,100), months_to_full_roster:num(a.take_over_months_to_full_roster,12,0,120),
+             purchase_price_dollars_per_doctor:num(a.take_over_purchase_price_dollars_per_doctor,0,0,5e6), transition_cost_dollars_per_doctor:num(a.take_over_transition_cost_dollars_per_doctor,25000,0,5e6)},
+           start_new:{roster_on_day_one_percent:num(a.start_new_opening_roster_percent,5,0,100), months_to_full_roster:num(a.start_new_months_to_full_roster,36,0,120),
+             fit_out_dollars_per_doctor:num(a.start_new_fit_out_dollars_per_doctor,150000,0,5e6)}};
+  const frac=(s,M,y)=>{ let t=0; for(let m=0;m<12;m++){ const mo=(y-1)*12+m+0.5; t+=M<=0?1:Math.min(1, s+(1-s)*mo/M); } return t/12; };
+  const models=bills.map(b=>{
+    const v=econDefaults(p,b), changed=[];
+    Object.entries(CHAT_ECON_IN).forEach(([k,id])=>{ if(a[k]!=null){ v[id]=a[k]; changed.push(k); } });
+    const full=econMath(b,v), docs=full.docs;
+    const route=(key,oneOff)=>{ const r=A[key]; let cum=-oneOff, be=null; const ys=[];
+      for(let y=1;y<=years;y++){ const f=frac(r.roster_on_day_one_percent/100, r.months_to_full_roster, y), m=econMath(b,Object.assign({},v,{e_roster:v.e_roster*f}));
+        const sur=m.net/docs; cum+=sur; if(be==null&&cum>=0) be=y;
+        ys.push({year:y, average_roster_percent_of_full:R(f*100), enrolled_patients_per_doctor:R(m.panel/docs), revenue_per_doctor_dollars:R(m.totalRev/docs),
+          running_costs_per_doctor_dollars:R((m.totalRev-m.net)/docs), surplus_per_doctor_dollars:R(sur), cumulative_after_one_off_costs_per_doctor_dollars:R(cum)}); }
+      return {one_off_costs_per_doctor_dollars:R(oneOff), years:ys, cumulative_per_doctor_dollars:R(cum),
+        first_year_cumulative_turns_positive:be==null?"not within "+years+" years":be}; };
+    const T=route("take_over",A.take_over.purchase_price_dollars_per_doctor+A.take_over.transition_cost_dollars_per_doctor), N=route("start_new",A.start_new.fit_out_dollars_per_doctor);
+    return {billing_model:CHAT_BILL_LAB[b], doctors:docs, full_roster_patients_per_doctor:R(full.panel/docs), steady_state_surplus_per_doctor_dollars:R(full.net/docs),
+      calculator_assumptions_changed_by_you:changed, take_over:T, start_new:N,
+      take_over_ahead_of_start_new_after_all_years_per_doctor_dollars:T.cumulative_per_doctor_dollars-N.cumulative_per_doctor_dollars,
+      purchase_price_per_doctor_at_which_the_routes_tie_dollars:Math.max(0,T.cumulative_per_doctor_dollars-N.cumulative_per_doctor_dollars+A.take_over.purchase_price_dollars_per_doctor)};
+  });
+  return {found:true, neighbourhood:p.name, years_modelled:years, route_assumptions:A,
+    local_facts:{residents_without_family_doctor:unrostered(p), patients_on_doctor_aged_65_plus:p.est_orphaned_patients, practices_set_to_retire_nearby_estimate:p.est_retiring_practices,
+      family_practices_within_5km:p.fp_within_5km, lease_dollars_per_square_foot_per_year:p.lease_sqft},
+    models,
+    how_to_read:"All dollars are per doctor, before personal income tax. Each year is the site's steady-state calculator run with that year's average roster, so rent and equipment stay fixed while revenue, staff and overhead follow the roster. One-off costs are charged before year 1. The route assumptions (roster on day one, months to fill, purchase price, transition and fit-out costs) are illustrative starting points, not data: I hold no sale prices and no measured ramp-up speeds. Say so, list the assumptions used, and offer to rerun with the person's own numbers. FHO/FHN assumes its 6-physician group. The tie price is the purchase price per doctor at which the two routes end level over the years modelled."};
+}
 function chatCashFlow(a){
   const one=chatOneHood(a.neighbourhood); if(one.miss) return one.miss;
   const p=one.p, bills=a.billing_model?[CHAT_BILL[a.billing_model]]:["ffs","ccm","fho"], CI=careIntensity(), changed=[];
@@ -2145,10 +2229,10 @@ function chatSaveBlob(text, name){
 }
 
 const CHAT_RUN={search_neighbourhoods:chatSearch, count_neighbourhoods:chatCount, get_neighbourhood:chatHoodDetail,
-  estimate_practice_cash_flow:chatCashFlow, list_places:chatPlaces, list_sub_regions:chatSubRegions, get_dataset_overview:chatOverview,
+  estimate_practice_cash_flow:chatCashFlow, model_take_over_versus_start_new:chatRoutes, calculate:chatCalc, list_places:chatPlaces, list_sub_regions:chatSubRegions, get_dataset_overview:chatOverview,
   make_neighbourhoods_file:a=>chatMakeFile("make_neighbourhoods_file",a), make_places_file:a=>chatMakeFile("make_places_file",a)};
 const CHAT_STEP_LABEL={search_neighbourhoods:"Searching neighbourhoods", count_neighbourhoods:"Counting neighbourhoods", get_neighbourhood:"Opening a neighbourhood",
-  estimate_practice_cash_flow:"Running the cash-flow calculator", list_places:"Finding nearby clinics and teams", list_sub_regions:"Reading sub-regions",
+  estimate_practice_cash_flow:"Running the cash-flow calculator", model_take_over_versus_start_new:"Modelling take-over versus start-new", calculate:"Doing the arithmetic", list_places:"Finding nearby clinics and teams", list_sub_regions:"Reading sub-regions",
   get_dataset_overview:"Checking how the data is built", make_neighbourhoods_file:"Building a spreadsheet", make_places_file:"Building a list of places"};
 
 // Runs one lookup the model asked for. Returns the tool_result block to send back.
