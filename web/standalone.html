@@ -543,6 +543,11 @@ body.rail-mini #railResize{display:none}
 .chat-form button{background:var(--accent);color:#04121c;border:none;border-radius:11px;height:34px;width:34px;flex:none;
   font-weight:900;cursor:pointer;font-size:16px;line-height:1}
 .chat-form button.stop{font-size:11px}
+.chat-form #chatMic{background:none;color:var(--ink-faint);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;padding:0}
+.chat-form #chatMic[hidden]{display:none}
+.chat-form #chatMic:hover{color:var(--ink);border-color:var(--accent)}
+.chat-form #chatMic.on{background:#e5484d;border-color:#e5484d;color:#fff;animation:micpulse 1.2s ease-in-out infinite}
+@keyframes micpulse{50%{box-shadow:0 0 0 6px rgba(229,72,77,.25)}}
 #chatHist{display:none;flex:1;overflow-y:auto;padding:12px}
 #chatPanel.hist #chatHist{display:block}
 #chatPanel.hist #chatLog,#chatPanel.hist .chat-form,#chatPanel.hist #chatCtx{display:none}
@@ -655,6 +660,7 @@ body.no-chat #chatBtn,body.no-chat .askbtn{display:none}
   <div id="chatCtx"></div>
   <form class="chat-form" id="chatForm">
     <textarea id="chatInput" rows="1" placeholder="Ask the data anything…"></textarea>
+    <button type="button" id="chatMic" title="Speak your question" aria-label="Speak your question" hidden><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
     <button type="submit" id="chatSend" title="Send">&uarr;</button>
   </form>
 </div>
@@ -2348,6 +2354,29 @@ const CHAT_STEP_LABEL={search_neighbourhoods:"Searching neighbourhoods", count_n
   get_dataset_overview:"Checking how the data is built", make_neighbourhoods_file:"Building a spreadsheet", make_places_file:"Building a list of places"};
 
 // Runs one lookup the model asked for. Returns the tool_result block to send back.
+// Speak a question: the browser's own speech recognition types what it hears into
+// the box. Nothing is sent to the chat until the person presses send.
+function chatMicInit(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition, btn=document.getElementById("chatMic"), box=document.getElementById("chatInput");
+  if(!SR||!btn||!box) return;
+  btn.hidden=false;
+  let rec=null, base="";
+  const grow=()=>box.dispatchEvent(new Event("input"));
+  const stop=()=>{ if(rec){ try{ rec.stop(); }catch(e){} } };
+  const done=()=>{ rec=null; btn.classList.remove("on"); btn.title="Speak your question"; box.placeholder="Ask the data anything…"; };
+  btn.onclick=()=>{
+    if(rec){ stop(); return; }
+    rec=new SR(); rec.lang=navigator.language||"en-CA"; rec.interimResults=true; rec.continuous=true;
+    base=box.value.trim(); if(base) base+=" ";
+    rec.onresult=e=>{ let t=""; for(let i=0;i<e.results.length;i++) t+=e.results[i][0].transcript; box.value=base+t.replace(/\s+/g," ").trimStart(); grow(); };
+    rec.onerror=e=>{ const m={"not-allowed":"Microphone access was blocked. Allow it for this site in the browser's address bar, then try again.","service-not-allowed":"Speech input is switched off in this browser.","audio-capture":"No microphone was found.","network":"Speech recognition could not reach its service. Check the connection and try again."}[e.error];
+      if(m){ box.placeholder=m; setTimeout(()=>{ if(!rec) box.placeholder="Ask the data anything…"; },6000); } };
+    rec.onend=()=>{ const keep=box.placeholder; done(); if(keep&&keep!=="Listening… speak your question, then press send") box.placeholder=keep; box.focus(); };
+    try{ rec.start(); btn.classList.add("on"); btn.title="Stop listening"; box.placeholder="Listening… speak your question, then press send"; }
+    catch(e){ done(); }
+  };
+  document.getElementById("chatForm").addEventListener("submit",stop);
+}
 async function chatRunTool(block){
   const def=CHAT_TOOLS.find(t=>t.name===block.name);
   if(!def) return {type:"tool_result", tool_use_id:block.id, is_error:true, content:"Unknown tool: "+block.name};
@@ -2976,6 +3005,7 @@ function initChat(){
   $("chatInput").addEventListener("keydown",e=>{
     if(e.key==="Enter" && !e.shiftKey && !e.isComposing){ e.preventDefault(); $("chatForm").requestSubmit(); }
   });
+  chatMicInit();
   $("chatInput").addEventListener("input",e=>{ const t=e.target; t.style.height=""; t.style.height=Math.min(160,t.scrollHeight)+"px"; });
   $("chatLog").addEventListener("click",e=>{
     const tb=e.target.closest(".chat-tblbtn");
