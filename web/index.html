@@ -1186,9 +1186,6 @@ function openDetail(p){
         ${statBullet(p,'future_residents','incoming residents')}
       </ul>
       ${(ASS.cons.length||ASS.risks.length)?`<div class="ah sub">Watch-outs</div><ul class="as-neg">${[...ASS.cons,...ASS.risks].map(x=>`<li>${x.txt}${asBadge(x.id)}</li>`).join('')}</ul>`:''}
-      <div class="ah sub">Team-funding award-fit · <b class="awnum">${awardFit(p)}</b>/100</div>
-      ${awardFacts(p)}
-      <div class="afnote">Each row is a <b>percentile</b> rank across the 158 areas — <b>higher = stronger for you</b> (a bigger attachment gap, more unmet ER need, or an easier OHT funding win). <b>Attachment gap ranks the enrolment <em>rate</em></b>, so a populous area can rank low here yet still have a large absolute un-rostered headcount (the 1.6× figure in the gap list above). Weighted 50 / 30 / 20 into the award-fit.</div>
     </div>
 
     ${storyHTML?`<div class="dsec">The numbers in context</div>${storyHTML}`:''}
@@ -1341,7 +1338,7 @@ function calcEst(){
   const NOTES={
     ffs:'FFS = fee-for-service. No entry gate — open any time. You bill OHIP per visit, with no capitation floor.',
     ccm:'CCM = Comprehensive Care Model (“capitation-lite”). The easy door: most family docs qualify. You stay fee-for-service and add a modest per-patient top-up for formally enrolling and managing your roster.',
-    fho:'FHO / FHN = Family Health Organization / Family Health Network — full capitation. The hard door: managed entry needs a 6-physician group + Ministry-approved “seats”, which open only where need is unmet. Check the award-fit score and hospital-dominated flag above for whether seats are winnable here.'
+    fho:'FHO / FHN = Family Health Organization / Family Health Network — full capitation. The hard door: managed entry needs a 6-physician group + Ministry-approved “seats”, which open only where need is unmet. Check the hospital-dominated flag above for whether seats are likely to open here.'
   };
   if($('v_billnote')) $('v_billnote').textContent=NOTES[bill];
   const perDoc=docs>1?` (${docs} doctors)`:'';
@@ -1664,7 +1661,7 @@ function chatEntryMatch(p, key){
 const CHAT_METRICS={
 
 
-  team_funding_award_fit_percentile:{lab:"Team-funding award-fit (percentile)", get:p=>awardFit(p)},
+
   residents_without_family_doctor:{lab:"Residents with no family doctor (un-rostered)", get:p=>unrostered(p)},
   percent_residents_not_enrolled:{lab:"% of residents not enrolled with a family doctor", get:p=>p.enrol_rate_pct==null?null:chatR1(100-p.enrol_rate_pct)},
   patients_on_doctor_aged_65_plus:{lab:"Patients on a family doctor aged 65+", get:p=>p.est_orphaned_patients},
@@ -1776,7 +1773,7 @@ const CHAT_TOOLS=[
      group_by:{type:"string",enum:Object.keys(CHAT_GROUPS)}
    }),required:["group_by"]}},
   {name:"get_neighbourhood",
-   description:"Everything held about one neighbourhood: the gap a new practice would fill, watch-outs, team-funding award-fit, every statistic with the city median and its rank among the 158, the recommended way to start, and the sources. Use it whenever one neighbourhood is named. Call it once per neighbourhood to compare several.",
+   description:"Everything held about one neighbourhood: the gap a new practice would fill, watch-outs, every statistic with the city median and its rank among the 158, the recommended way to start, and the sources. Use it whenever one neighbourhood is named. Call it once per neighbourhood to compare several.",
    eager_input_streaming:true,
    input_schema:{type:"object",properties:{name:{type:"string",description:"The neighbourhood's name, or part of it."}},required:["name"]}},
   {name:"estimate_practice_cash_flow",
@@ -1808,7 +1805,7 @@ const CHAT_TOOLS=[
    eager_input_streaming:true,
    input_schema:{type:"object",properties:Object.assign({},CHAT_FAC_PROPS,{file_name:{type:"string",description:"Short descriptive name without an extension."}}),required:["kinds","file_name"]}},
   {name:"get_dataset_overview",
-   description:"Facts about the dataset as a whole: city totals, the date it was built, how award-fit is calculated, the money assumptions, the limits that matter most, and every source with its date and link. Use it for questions about how this works, how far to trust it, or where a number comes from.",
+   description:"Facts about the dataset as a whole: city totals, the date it was built, the money assumptions, the limits that matter most, and every source with its date and link. Use it for questions about how this works, how far to trust it, or where a number comes from.",
    eager_input_streaming:true,
    input_schema:{type:"object",properties:{}}}
 ];
@@ -1841,7 +1838,7 @@ Use the same words the site uses:
 
 - Un-rostered: residents not formally enrolled with a family doctor.
 - On a doctor aged 65+: enrolled patients whose family doctor is 65 or older, a roster that may soon need a new home.
-- Team-funding award-fit: a percentile built the way the province scores interprofessional team funding: attachment gap 50%, unmet access 30%, Ontario Health Team winnability 20%.
+
 - Hospital-dominated: a sub-region with many hospitals for its size, where approvals tend to be slower. It describes the geography and is not a criticism of any hospital.
 - Funded teams: Family Health Teams, Community Health Centres and nurse-practitioner-led clinics.
 - Entry models: Own a retiring practice (Family Health Organization succession), Open your own clinic (FFS, fee-for-service), Open a new capitation practice (CCM or joining an FHO/FHN group), Lower priority.
@@ -1999,9 +1996,6 @@ function chatHoodDetail(a){
       practices_set_to_retire_nearby_estimate:p.est_retiring_practices, emergency_visits_per_1000_residents:p.ed_rate,
       emergency_visits_per_1000_change_since_2021_23:p.ed_trend, future_residents_from_building_permits:p.future_residents, new_homes_in_building_permits:p.new_dwellings},
     watch_outs:[...A.cons,...A.risks].map(x=>strip(x.txt)),
-    team_funding_award_fit:{percentile:awardFit(p), attachment_gap_percentile:Math.round(p.attachment_gap_score||0), unmet_access_percentile:Math.round(p.unmet_need_score||0),
-      ontario_health_team_winnability_percentile:Math.round(p.oht_winnability_score||0),
-      how_to_read:"Each is a percentile across the 158 neighbourhoods, higher is stronger for a funding bid. Weighted 50 / 30 / 20. Attachment gap ranks the enrolment rate, so a populous area can rank low and still have many un-rostered residents."},
     how_to_start:{recommended_entry_model:p.recommended_model, in_plain_words:m?m.t:null, why:p.model_rationale, size:p.model_size, route:p.stepin_route,
       walk_in_risk_to_continuity_bonus:p.walkin_risk_band, panel_age_profile:p.panel_profile, better_specialty_angle:p.best_specialty,
       womens_health_score:p.women_health_score, sports_medicine_score:p.sports_med_score},
@@ -2096,7 +2090,7 @@ function chatOverview(){
     how_the_numbers_are_built:{
 
 
-      team_funding_award_fit:"Percentile of 50% attachment gap + 30% unmet access + 20% Ontario Health Team winnability, mirroring how the province scores interprofessional team funding. "+((S.ipct||{}).awards_note||""),
+
       residents_without_family_doctor:"Residents x (100% - the measured formal-enrolment rate), OCHPP 2024.",
       patients_on_doctor_aged_65_plus:"Measured per neighbourhood (OCHPP/ICES, 2024): enrolled patients whose family physician is 65 or older.",
       practices_set_to_retire:"An estimate: those patients divided by a typical solo roster of about "+((S.retirement_assumptions||{}).avg_solo_roster||1300)+".",
@@ -2351,7 +2345,7 @@ const CHAT_STARTERS=[
 // chip shows only when the data can answer it for that neighbourhood.
 const CHAT_ABOUT=[
   ["Why here",()=>true,
-   "Should I start a practice in {n}? Give the gap I would fill, the watch-outs and the team-funding award-fit, each with its number."],
+   "Should I start a practice in {n}? Give the gap I would fill, the competition and the watch-outs, each with its number."],
   ["Cash flow",p=>!!p.econ_sample,
    "Compare the practice cash flow in {n} under fee-for-service, the Comprehensive Care Model and FHO full capitation, per doctor."],
   ["Retiring rosters",p=>(p.est_orphaned_patients||0)>0,
@@ -2361,7 +2355,7 @@ const CHAT_ABOUT=[
   ["Growth",p=>(p.future_residents||0)>0,
    "How many new homes and future residents are coming to {n}, and where does that rank among the 158 neighbourhoods?"],
   ["Team funding",p=>p.oht_winnability_score!=null,
-   "How winnable is team funding in {n}? Give the award-fit and its three parts, and how its sub-region compares with the others."]
+   "What does the data say about winning team funding in {n}? Give the share of residents not enrolled, emergency visits per 1,000, whether its sub-region is hospital-dominated, and how the sub-region compares with the others."]
 ];
 function chatSelHood(){ try{ return ($("detail").classList.contains("open") && selected) ? selected : null; }catch(e){ return null; } }
 function chatPaintCtx(){
@@ -2449,7 +2443,7 @@ function chatMdAbout(){
     "- **Rosters about to change hands**: patients whose family doctor is 65 or older (about "+chatN(t.est_orphaned_patients)+" city-wide).\n"+
     "- **Competition**: family practices, walk-in clinics, funded teams and hospitals nearby.\n"+
     "- **Growth**: new residents expected from building permits.\n"+
-    "- **Funding odds**: how well the area fits the way the province scores team funding.\n"+
+    "- **Funding context**: whether the area sits in a hospital-dominated sub-region, where team funding is harder to win.\n"+
     "- **The money**: an editable cash-flow estimate per doctor under each billing model.\n\n"+
     "The list and the map show these as plain facts you can rank by, with no blended score. Every number is one you can check against its source.\n\n"+
     "What it is not: it does not name doctors or say when anyone will retire, clinic counts from the public map can miss clinics, and the cash-flow figures are planning assumptions. Treat it as a way to shortlist neighbourhoods, then check locally.\n\n"+
@@ -2460,7 +2454,7 @@ function chatMdHowTo(){
     "1. **Narrow it down (left panel).** Pick a sub-region and how you would start: any way, a retiring practice, your own fee-for-service clinic, or a new capitation practice. The map dims every neighbourhood that does not match.\\n"+
     "2. **Rank by a fact.** *Rank by* orders the list by one fact, grouped under headings (patients without a doctor, retiring doctors, competition, growth, women’s health and so on). The big number on each row is that fact; the small tags are related facts.\\n"+
     "3. **Read the map.** Colour follows the fact you ranked by: redder is nearer the top of the list. The dots are government-approved capitation sites, hospitals and women’s-health clinics; switch them on and off in the legend.\\n"+
-    "4. **Open a neighbourhood.** Click one in the list or on the map. Its panel shows the gap you would fill, the watch-outs, the team-funding picture, every statistic against the city norm, and a cash-flow calculator you can edit.\n"+
+    "4. **Open a neighbourhood.** Click one in the list or on the map. Its panel shows the gap you would fill, the watch-outs, every statistic against the city norm, and a cash-flow calculator you can edit.\n"+
     "5. **Ask here.** Type a question, or use the shortcuts that appear above the box when a neighbourhood is open. Answers come only from this site’s data, tables can be downloaded, and names in an answer open that neighbourhood.\n\n"+
     "Tip: “See the full ranking in the chat” under the list gives every matching neighbourhood as a table with a spreadsheet."};
 }
@@ -2471,7 +2465,7 @@ function chatMdSources(){
     chatMdTable(["What (links to the source)","Who publishes it","As of"],rows)+
     "\n\n**What is measured and what is estimated**\n"+
     "- Measured: residents, age groups, enrolment with a family doctor, patients on a doctor aged 65+, emergency visits, building permits.\n"+
-    "- Estimated by this tool: practices set to retire (patients on a 65+ doctor divided by a typical roster), future residents, team-funding odds, lease cost and the cash flow.\n"+
+    "- Estimated by this tool: practices set to retire (patients on a 65+ doctor divided by a typical roster), future residents, lease cost and the cash flow.\n"+
     "- Clinic and walk-in locations come from OpenStreetMap, which volunteers maintain, so some are missing."};
 }
 const CHAT_INSTANT={
