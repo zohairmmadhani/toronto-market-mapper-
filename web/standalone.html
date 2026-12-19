@@ -835,9 +835,37 @@ function renderModels(){
   const m=MODELS.find(x=>x.v===modelSel)||MODELS[0];
   $('modelNote').innerHTML=`<b>${m.t}.</b> ${m.d}${m.req?` <b>Needs:</b> ${m.req}`:''}${m.trade?` ${m.trade}`:''}`;
 }
+// What is picked on the map: one neighbourhood, or every neighbourhood of an open sub-region card.
+function mapFocus(){
+  let sub=null; try{ const e=$('detail').classList.contains('open')&&$('detailBody').querySelector('[data-subcard]'); sub=e?e.dataset.subcard:null; }catch(e){}
+  const hood=selected&&$('detail').classList.contains('open')?selected.code:null;
+  return {hood, sub, any:!!(hood||sub), has:p=>hood?p.code===hood:(sub?p.subregion===sub:false)};
+}
+let selHalo=null;
+// Repaint the neighbourhoods and draw a white ring (dark edge underneath) around whatever is picked, so it stands out from the rest.
+function paintHoods(){
+  if(!hoodLayer) return;
+  hoodLayer.setStyle(styleHood);
+  if(selHalo){ map.removeLayer(selHalo); selHalo=null; }
+  const F=mapFocus(); if(!F.any) return;
+  const feats=[]; hoodLayer.eachLayer(l=>{ if(F.has(l.feature.properties)) feats.push(l.feature); });
+  if(!feats.length) return;
+  const w=F.hood?4:2;
+  selHalo=L.layerGroup([
+    L.geoJSON(feats,{interactive:false,style:{fill:false,color:'#04121c',weight:w+4,opacity:.85,lineJoin:'round'}}),
+    L.geoJSON(feats,{interactive:false,style:{fill:false,color:'#ffffff',weight:w,opacity:1,lineJoin:'round'}})
+  ]).addTo(map);
+}
 function styleHood(f){
   const p=f.properties, vis=visible(p), fp=factPct(p), s=fp==null?0:fp;
   const sel = selected && p.code===selected.code;
+  const FO=mapFocus(), dim=FO.any&&!FO.has(p), lit=FO.any&&!dim;
+  if(vis && FO.any) return {
+    fillColor: fp==null?'#5b6b7b':rampColor(s), fill:true,
+    fillOpacity: lit?0.86:0.2,                 // the picked area keeps its colour at full strength; the rest fades back
+    color: dim?'rgba(130,200,240,.22)':'rgba(255,255,255,.55)',
+    weight: dim?0.5:1, opacity: 1
+  };
   return {
     fillColor: fp==null?'#5b6b7b':rampColor(s),   // colour = where it stands on the fact chosen in Rank by
     fillOpacity: vis?0.66:0.04,            // semi-transparent so roads/water show through
@@ -1132,7 +1160,7 @@ function verdict(fit){return fit>=70?'Strong opportunity':fit>=55?'Solid, with c
 
 function refresh(){
   if(!hoodLayer) return;
-  hoodLayer.setStyle(styleHood);
+  paintHoods();
   let n=0; hoodLayer.eachLayer(l=>{ if(visible(l.feature.properties)) n++; });
   {const hc=$('hcount'); if(hc)hc.textContent=n;}
   const LF=curFact(); $('legendTitle').textContent=LF.cap.charAt(0).toUpperCase()+LF.cap.slice(1);
@@ -1255,7 +1283,7 @@ function openDetail(p){
   wireDL($('detailBody'));
   const sl=findLayer(p.code);
   if(sl) showLabel(p,sl);
-  hoodLayer.setStyle(styleHood);   // re-outline the selected neighbourhood
+  paintHoods();   // re-outline the selected neighbourhood
   ['e_roster','e_visits','e_percap','e_docs','e_cap','e_fee','e_ccm','e_anc','e_lease','e_sqft','e_moa','e_equip','e_oh'].forEach(id=>{const el=$(id); if(el)el.oninput=calcEst;});
   $('detailBody').querySelectorAll('.billtab .bt').forEach(b=>b.onclick=()=>{
     const eq=document.querySelector('.eq'); eq.classList.remove('ffs','ccm','fho'); eq.classList.add(b.dataset.bill);
@@ -1639,7 +1667,7 @@ $('detailX').onclick=()=>{
   setTimeout(markSel,0);
   selected=null;
   if(nameLabel){map.removeLayer(nameLabel);nameLabel=null;}
-  if(hoodLayer) hoodLayer.setStyle(styleHood);
+  if(hoodLayer) paintHoods();
 };
 $('hamb').onclick=()=>$('rail').classList.toggle('open');
 
@@ -2654,7 +2682,7 @@ function openSubDetail(name){
       <button class="btn ghost askbtn" id="askSub" title="Ask the chat about this sub-region">&#10022; Ask</button>
     </div>`;
   $('detail').classList.add('open'); $('detail').scrollTop=0; markSel();
-  if(hoodLayer) hoodLayer.setStyle(styleHood);
+  if(hoodLayer) paintHoods();
   $('subHoods').querySelectorAll('li[data-code]').forEach(li=>li.onclick=()=>chatOpenHood(li.dataset.code));
   $('zoomSub').onclick=()=>findGo({n:name,t:"Sub-region",sub:name});
   $('askSub').onclick=()=>{ chatOpen(); chatAsk("Give me the picture for the "+name+" sub-region: its biggest gaps, how crowded it is, and which of its neighbourhoods stand out."); };
