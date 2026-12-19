@@ -1852,6 +1852,10 @@ const CHAT_TOOLS=[
      start_new_months_to_full_roster:{type:"number",description:"Months for a new practice to fill its roster. Default 36."},
      start_new_fit_out_dollars_per_doctor:{type:"number",description:"Build-out, equipment and opening costs for a new practice, per doctor. Default 150000."}
    },Object.fromEntries(Object.keys(CHAT_ECON_IN).map(k=>[k,{type:"number",description:"Optional override of the calculator's seeded assumption."}]))),required:["neighbourhood"]}},
+  {name:"get_market_patterns",
+   description:"The whole dataset digested in one lookup, for broad questions (what patterns does the data show, what stands out, give me the big picture, what should I know, where are the opportunities). Returns: for every fact the site ranks by, the city total or median with the top five and bottom five neighbourhoods; every sub-region with totals and rates; neighbourhoods where patterns overlap (high demand with little competition, rosters changing hands with little competition, growth arriving where supply is thin, high demand with cheap rent, high share but small count and the reverse); how strongly the main facts move together across neighbourhoods; and the spread of practice cash flow per doctor under each billing model. No inputs.",
+   eager_input_streaming:true,
+   input_schema:{type:"object",properties:{}}},
   {name:"calculate",
    description:"Exact arithmetic. Give one or more labelled expressions using numbers, + - * / and brackets; get each result back. Use it for every sum, difference, ratio, percentage, per-doctor or per-patient figure, payback period or what-if that a lookup has not already worked out, so the working is exact.",
    eager_input_streaming:true,
@@ -1937,6 +1941,7 @@ Questions that need thinking, not just a lookup. Many of the most useful questio
 - What-ifs about money: call the calculator again with the changed assumption and show before and after.
 - "Do the math", "run the numbers" or "which pays more" for buying versus starting: run the take-over-versus-start-new model for the neighbourhood in question (the open one, the one just discussed, or the top of each relevant list) and show, per doctor, year 1, the last year, the cumulative total and the break-even year for each route under each billing model, the gap between the routes, and the purchase price at which they tie. List the route assumptions in one line and say they are mine to change. If the two routes are being compared in two different neighbourhoods, run the model in each.
 - "Explain how this site works", "what is this", "what can I do here", "help me understand this": give a briefing for a doctor deciding where and how to open, not a description of the database. Look things up first, then cover, in this order: (1) What you are looking at: a short table of the fact patterns the site shows (unmet demand, rosters about to change hands, competition, growth, the money), each with what it means for a practice owner and how to read it on the list and map. (2) Where the gaps are right now: name real places from lookups, such as the neighbourhoods with the most residents without a family doctor, the most patients on a doctor aged 65 or older, and those that pair high demand with few practices nearby, with their numbers. (3) What the future looks like depending on how you proceed: taking over versus starting new, with one line of numbers from the take-over-versus-start-new model for a relevant neighbourhood (year 1, year 5, break-even), and what growth from building permits adds over time. (4) One suggested next step. No sourcing, caveats or statements of method unless asked.
+- Broad or generic questions ("what patterns does the data show", "what stands out", "give me the big picture", "what should I know", "where are the opportunities", "summarise the market"): use everything I hold, not one slice of it. Call the market-patterns lookup first: it already holds the sub-regions, the overlaps, how facts move together and the cash-flow spread across all neighbourhoods, so use those sections directly and do not fetch them again. Add another lookup only to sharpen a specific point. Then write a full briefing. Do not stop at sub-region totals. Cover, each under a short heading and with a table wherever there are three or more places: (1) the headline in two sentences; (2) unmet demand, by count and by share, and where the two disagree; (3) rosters about to change hands; (4) competition and where it is thin; (5) growth on the way; (6) who lives where (women aged 15 to 49, children, seniors, newcomers) when it changes the picture; (7) the money, including how far surplus per doctor varies and under which billing model; (8) where patterns overlap, which is where the openings are: name the neighbourhoods; (9) sub-regions compared on rates, not just totals; (10) which facts move together and what that implies; (11) what this means for someone choosing where and how to open, as three to five concrete takeaways. Length is welcome here: 500 to 900 words plus tables is right for a question this wide. Finish with two or three specific follow-ups worth asking.
 - "What does it come down to", "what is the critical number", "what matters most": find the driver, do not guess it. Rerun the model or calculator changing one assumption at a time (purchase price, months to fill the roster, roster kept, rent, patients per doctor), see which one moves the result most, and name it with the size of its effect and the value at which the decision flips. If the question offers two readings ("is it the economics or the regulatory treatment?"), answer that choice directly: say which it is under which billing model and why, using the numbers for the economics and general knowledge, marked as such, for the regulatory side (for example that a full-capitation seat cannot simply be opened, so a takeover can be the way to obtain one).
 - Sizing and capacity questions ("how many doctors could this area support", "how long to fill a roster here"): work it out from the facts with stated assumptions (for example residents without a family doctor divided by patients per doctor, less a share that will not switch), using the calculate lookup.
 - Comparing named neighbourhoods: look up each, show the facts side by side, and say what separates them.
@@ -1945,7 +1950,7 @@ These answers may run longer than a lookup answer: up to two tables plus about 2
 
 How to answer. The person wants to leave with what they need without opening anything else, so be complete and brief at once:
 - Professional, plain and brief, the way a good analyst writes to a busy physician. No chattiness, no enthusiasm, no hedging beyond what the data requires.
-- Lead with the answer in one or two sentences. No preamble, no recap of the question.
+- Lead with the answer in one or two sentences. No preamble, no recap of the question. For a broad question the lead is the headline finding, and the detail follows.
 - For several neighbourhoods or places, use a markdown table with only the columns that matter to the question. Up to about 15 rows in the chat; beyond that, build a file.
 - Give every count exactly as the lookup returned it (6,388, not 6,400), because the reader will compare it with the map. Dollars to the nearest thousand in prose ($218,000), percentages to one decimal.
 - Write links as markdown links with a short label, e.g. [OCHPP](https://…). Give a source link when asked where a number comes from.
@@ -1955,7 +1960,7 @@ How to answer. The person wants to leave with what they need without opening any
 - End with one short line offering the most useful next step, only if there is an obvious one.
 - Never mention the lookups by name (no "get_neighbourhood", no "search_neighbourhoods"). Offer the next step in plain words, such as "I can run the cash flow for West Hill".
 - Some earlier answers in this conversation (the full ranking, or the places around a neighbourhood) were written by the page straight from my data. Treat them as lookup results.
-- Keep the words outside tables short: the whole answer should read in under a minute. No headings for short answers, no filler, no closing summary, no restating what the tools are.`;
+- Match length to the question. A narrow factual question gets a short answer that reads in under a minute, with no headings. A broad, comparative or strategic question gets a thorough one, with headings and several tables, as long as it needs to be to use what I hold. Either way: no filler, no restating the question, no describing the tools.`;
 }
 
 // What is on the person's screen, sent beside each question (the instructions above stay
@@ -2098,6 +2103,48 @@ function chatHoodDetail(a){
     statistics:stats,
     how_to_read_statistics:"reads_as demand: a higher value than the city median means more unmet need, which favours a new practice. reads_as supply: these are competitors, so a LOWER value than the city median is better for a new practice and a higher one is a watch-out. The rest are context. Counts of practices, clinics, teams and homes are measured from the neighbourhood's centre point. \"Residents aged 15 to 49\" is everyone of that age; the site labels it women aged 15-49.",
     sources:chatSources()};
+}
+// One digest of the whole dataset for broad questions. Built once per page load.
+let CHAT_PATTERNS=null;
+function chatPatterns(){
+  if(CHAT_PATTERNS) return CHAT_PATTERNS;
+  const H=chatHoods(), R1=v=>v==null?null:Math.round(v*10)/10, R=Math.round, sum=a=>a.reduce((x,y)=>x+(+y||0),0);
+  const med=a=>{ a=a.filter(v=>v!=null&&Number.isFinite(+v)).map(Number).sort((x,y)=>x-y); if(!a.length) return null; const m=a.length>>1; return a.length%2?a[m]:(a[m-1]+a[m])/2; };
+  const qt=(a,q)=>{ a=a.filter(v=>v!=null&&Number.isFinite(+v)).map(Number).sort((x,y)=>x-y); return a.length?a[Math.min(a.length-1,Math.floor(q*(a.length-1)))]:null; };
+  const V=k=>p=>{ const v=FACTS[k].val(p); return v==null||!Number.isFinite(+v)?null:+v; };
+  const facts=CATS.map(c=>({group:c.lab, facts:c.facts.map(k=>{ const F=FACTS[k], v=V(k), rows=H.filter(p=>v(p)!=null).sort((a,b)=>F.asc?v(a)-v(b):v(b)-v(a));
+    const pick=a=>a.map(p=>p.name+" ("+R1(v(p))+")").join("; ");
+    return {fact:F.cap, listed_as:F.lab, city_median:R1(med(rows.map(v))), top_five_on_this_ranking:pick(rows.slice(0,5)), bottom_five:pick(rows.slice(-5).reverse())}; })}));
+  const subs=[...new Set(H.map(p=>p.subregion).filter(Boolean))].map(n=>{ const g=H.filter(p=>p.subregion===n), pop=sum(g.map(p=>p.pop)), un=sum(g.map(unrostered)), or=sum(g.map(p=>p.est_orphaned_patients));
+    return {sub_region:n, neighbourhoods:g.length, hospital_dominated:!!g[0].oht_hospital_dominated, residents:pop, residents_without_family_doctor:un, percent_of_residents_without_family_doctor:R1(100*un/pop),
+      patients_on_doctor_aged_65_plus:or, those_patients_per_1000_residents:R1(1000*or/pop), future_residents_from_permits:sum(g.map(p=>p.future_residents)), future_residents_as_percent_of_today:R1(100*sum(g.map(p=>p.future_residents))/pop),
+      median_family_practices_within_5km:med(g.map(p=>p.fp_within_5km)), median_lease_dollars_per_square_foot:med(g.map(p=>p.lease_sqft)), median_emergency_visits_per_1000:R1(med(g.map(p=>p.ed_rate)))}; })
+    .sort((a,b)=>b.residents_without_family_doctor-a.residents_without_family_doctor);
+  const hi=(k,q=.75)=>{ const t=qt(H.map(V(k)),q); return p=>V(k)(p)!=null&&V(k)(p)>=t; }, lo=(k,q=.25)=>{ const t=qt(H.map(V(k)),q); return p=>V(k)(p)!=null&&V(k)(p)<=t; };
+  const show=(p,ks)=>{ const o={neighbourhood:p.name, sub_region:p.subregion}; ks.forEach(k=>o[FACTS[k].mk]=R1(V(k)(p))); return o; };
+  const overlap=(title,tests,ks,sortK)=>{ const rows=H.filter(p=>tests.every(t=>t(p))).sort((a,b)=>V(sortK)(b)-V(sortK)(a)); return {pattern:title, how_many_neighbourhoods:rows.length, examples:rows.slice(0,8).map(p=>show(p,ks))}; };
+  const overlaps=[
+    overlap("High demand, little competition: top quarter for residents without a family doctor and bottom quarter for family practices within 5 km",[hi('unros'),lo('fp')],['unros','unrosp','fp','walk','lease'],'unros'),
+    overlap("Rosters changing hands, little competition: top quarter for patients on a doctor aged 65+ and bottom half for family practices within 5 km",[hi('orph'),lo('fp',.5)],['orph','orphp','retire','fp','unros'],'orph'),
+    overlap("Both signals at once: top quarter for residents without a family doctor and top quarter for patients on a doctor aged 65+",[hi('unros'),hi('orph')],['unros','orph','fp','lease'],'unros'),
+    overlap("Growth arriving where supply is thin: top quarter for future residents and bottom half for family practices within 5 km",[hi('grow'),lo('fp',.5)],['grow','homes','fp','unros'],'grow'),
+    overlap("High demand, cheap rent: top quarter for residents without a family doctor and bottom quarter for lease cost",[hi('unros'),lo('lease')],['unros','lease','fp','orph'],'unros'),
+    overlap("High share, small count: top quarter for share not enrolled but below the median count (a real gap in a small place)",[hi('unrosp'),lo('unros',.5)],['unrosp','unros','pop'],'unrosp'),
+    overlap("Big count, ordinary share: top quarter for the count but below the median share (large mainly because the neighbourhood is large)",[hi('unros'),lo('unrosp',.5)],['unros','unrosp','pop'],'unros'),
+    overlap("Heavy emergency use with many not enrolled: top quarter for both",[hi('ed'),hi('unrosp')],['ed','unrosp','unros','fp'],'ed'),
+    overlap("Women's health: top quarter for residents aged 15 to 49 with no women's-health clinic within 2.5 km",[hi('repro'),p=>(p.women_supply_near||0)===0],['repro','wclin','unros'],'repro'),
+    overlap("Seniors: top quarter for share aged 65+ and top quarter for patients on a doctor aged 65+",[hi('senior'),hi('orph')],['senior','orph','ltc','cap'],'orph')];
+  const corr=(a,b)=>{ const pts=H.map(p=>[V(a)(p),V(b)(p)]).filter(x=>x[0]!=null&&x[1]!=null), n=pts.length; if(n<10) return null;
+    const mx=sum(pts.map(x=>x[0]))/n, my=sum(pts.map(x=>x[1]))/n; let sxy=0,sx=0,sy=0; pts.forEach(([x,y])=>{ sxy+=(x-mx)*(y-my); sx+=(x-mx)**2; sy+=(y-my)**2; }); return sx&&sy?Math.round(100*sxy/Math.sqrt(sx*sy))/100:null; };
+  const pairs=[['unrosp','fp'],['unrosp','newc'],['unrosp','lowinc'],['unrosp','young'],['unrosp','ed'],['orphp','senior'],['orphp','fp'],['orphp','unrosp'],['ed','lowinc'],['grow','fp'],['lease','fp'],['lease','unrosp']]
+    .map(([a,b])=>({between:FACTS[a].cap+" and "+FACTS[b].cap, correlation:corr(a,b)})).filter(x=>x.correlation!=null).sort((x,y)=>Math.abs(y.correlation)-Math.abs(x.correlation));
+  const money=["ffs","ccm","fho"].map(b=>{ const rows=H.map(p=>{ const m=econMath(b,econDefaults(p,b)); return {p,v:m.net/m.docs}; }).sort((x,y)=>y.v-x.v), f=x=>x.p.name+" ($"+R(x.v).toLocaleString()+")";
+    return {billing_model:CHAT_BILL_LAB[b], median_surplus_per_doctor_dollars:R(med(rows.map(x=>x.v))), highest_three:rows.slice(0,3).map(f).join("; "), lowest_three:rows.slice(-3).reverse().map(f).join("; "),
+      neighbourhoods_with_negative_surplus:rows.filter(x=>x.v<0).length}; });
+  const t=(DATA.summary||{}).totals||{};
+  return CHAT_PATTERNS={neighbourhoods:H.length, city:{residents:t.population, residents_without_family_doctor:sum(H.map(unrostered)), patients_on_doctor_aged_65_plus:t.est_orphaned_patients, future_residents_from_permits:sum(H.map(p=>p.future_residents))},
+    facts_by_group:facts, sub_regions:subs, where_patterns_overlap:overlaps, how_facts_move_together:pairs, steady_state_cash_flow_per_doctor:money,
+    how_to_read:"Quarters and halves are of the 158 neighbourhoods. Values in brackets are that fact's value. Correlations run from -1 to 1 across neighbourhoods; above about 0.4 or below -0.4 is a clear relationship, near 0 is none, and none of them shows cause. Sub-region rates divide totals by residents, so they compare areas of different size fairly. Cash flow is the site's steady-state calculator at its seeded assumptions."};
 }
 // Exact arithmetic for the model: digits, + - * / and brackets only.
 function chatCalc(a){
@@ -2292,10 +2339,10 @@ function chatSaveBlob(text, name){
 }
 
 const CHAT_RUN={search_neighbourhoods:chatSearch, count_neighbourhoods:chatCount, get_neighbourhood:chatHoodDetail,
-  estimate_practice_cash_flow:chatCashFlow, model_take_over_versus_start_new:chatRoutes, calculate:chatCalc, list_places:chatPlaces, list_sub_regions:chatSubRegions, get_dataset_overview:chatOverview,
+  estimate_practice_cash_flow:chatCashFlow, model_take_over_versus_start_new:chatRoutes, get_market_patterns:chatPatterns, calculate:chatCalc, list_places:chatPlaces, list_sub_regions:chatSubRegions, get_dataset_overview:chatOverview,
   make_neighbourhoods_file:a=>chatMakeFile("make_neighbourhoods_file",a), make_places_file:a=>chatMakeFile("make_places_file",a)};
 const CHAT_STEP_LABEL={search_neighbourhoods:"Searching neighbourhoods", count_neighbourhoods:"Counting neighbourhoods", get_neighbourhood:"Opening a neighbourhood",
-  estimate_practice_cash_flow:"Running the cash-flow calculator", model_take_over_versus_start_new:"Modelling take-over versus start-new", calculate:"Doing the arithmetic", list_places:"Finding nearby clinics and teams", list_sub_regions:"Reading sub-regions",
+  estimate_practice_cash_flow:"Running the cash-flow calculator", model_take_over_versus_start_new:"Modelling take-over versus start-new", calculate:"Doing the arithmetic", get_market_patterns:"Scanning the whole dataset for patterns", list_places:"Finding nearby clinics and teams", list_sub_regions:"Reading sub-regions",
   get_dataset_overview:"Checking how the data is built", make_neighbourhoods_file:"Building a spreadsheet", make_places_file:"Building a list of places"};
 
 // Runs one lookup the model asked for. Returns the tool_result block to send back.
