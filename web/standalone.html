@@ -584,7 +584,7 @@ body.no-chat #chatBtn,body.no-chat .askbtn{display:none}
       <div class="card profilecard">
         <div class="lpgrid">
           <label class="lplab">Sub-region<select id="regionSel"></select></label>
-          <label class="lplab">Who you serve<select id="whoSel"></select></label>
+          <label class="lplab">Show me<select id="catSel"></select></label>
         </div>
         <div class="lplab" style="margin-top:12px">How you&rsquo;d start</div>
         <div id="modelPick" class="lpseg"></div>
@@ -775,12 +775,13 @@ function renderDesigner(){
   const cnt=n=>DATA.hoods.features.filter(f=>f.properties.subregion===n).length;
   const esc=t=>String(t).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
   $('regionSel').innerHTML=`<option value="">All sub-regions</option>`+subs.map(n=>`<option value="${esc(n)}"${regionSel===n?' selected':''}>${esc(n)} (${cnt(n)})</option>`).join('');
-  const cur=whoActive()[0]||'';
-  $('whoSel').innerHTML=`<option value="">Everyone</option>`+WHO.map(c=>`<option value="${c.k}"${cur===c.k?' selected':''}>${esc(c.lab)}</option>`).join('');
   $('regionSel').onchange=e=>{ regionSel=e.target.value; applyDesign(); };
-  $('whoSel').onchange=e=>{ WHOK.forEach(x=>WEIGHTS[x]=0); if(e.target.value) WEIGHTS[e.target.value]=1; applyDesign(); };
-  $('rankSel').innerHTML=RANKS.map(r=>`<option value="${r.k}"${rankSel===r.k?' selected':''}>${esc(r.lab)}</option>`).join('');
-  $('rankSel').onchange=e=>{ rankSel=e.target.value; renderTargets(); };
+  $('catSel').innerHTML=CATS.map(c=>`<option value="${c.k}"${catSel===c.k?' selected':''}>${esc(c.lab)}</option>`).join('');
+  $('catSel').onchange=e=>{ catSel=e.target.value; rankSel=curCat().facts[0];
+    WHOK.forEach(x=>WEIGHTS[x]=0); if(WHOK.includes(catSel)) WEIGHTS[catSel]=1;   // the neighbourhood panel and the chat follow the same focus
+    paintRankSel(); applyDesign(); };
+  paintRankSel();
+  $('rankSel').onchange=e=>{ rankSel=e.target.value; applyDesign(); };
 }
 
 // ---- Entry model as an explained multiple-choice (filters the map) ----
@@ -824,10 +825,10 @@ function renderModels(){
   $('modelNote').innerHTML=`<b>${m.t}.</b> ${m.d}${m.req?` <b>Needs:</b> ${m.req}`:''}${m.trade?` ${m.trade}`:''}`;
 }
 function styleHood(f){
-  const p=f.properties, vis=visible(p), s=optScore(p);
+  const p=f.properties, vis=visible(p), fp=factPct(p), s=fp==null?0:fp;
   const sel = selected && p.code===selected.code;
   return {
-    fillColor: rampColor(s),               // always = your practice fit
+    fillColor: fp==null?'#5b6b7b':rampColor(s),   // colour = where it stands on the fact chosen in Rank by
     fillOpacity: vis?0.66:0.04,            // semi-transparent so roads/water show through
     fill: true,
     color: sel?'#9af0ff':(vis?(s>=70?'rgba(120,232,255,.85)':'rgba(130,200,240,.45)'):'rgba(130,200,240,.18)'),   // cyan schematic outlines; selected = bright glow ring
@@ -1123,12 +1124,12 @@ function refresh(){
   hoodLayer.setStyle(styleHood);
   let n=0; hoodLayer.eachLayer(l=>{ if(visible(l.feature.properties)) n++; });
   {const hc=$('hcount'); if(hc)hc.textContent=n;}
-  $('legendTitle').textContent='Your practice fit';
+  const LF=curFact(); $('legendTitle').textContent=LF.cap.charAt(0).toUpperCase()+LF.cap.slice(1);
   const bar=$('legendBar'); const ends=document.querySelector('.legend .ends');
   const foot=$('legendFoot');
   if(bar) bar.style.background='linear-gradient(90deg,'+rampStops().join(',')+')';
-  if(ends) ends.innerHTML='<span>weaker</span><span>stronger</span>';
-  if(foot) foot.textContent='how well each neighbourhood fits your design';
+  if(ends) ends.innerHTML=LF.asc?'<span>more</span><span>fewer</span>':'<span>lower</span><span>higher</span>';
+  if(foot) foot.textContent='colour follows the “Rank by” choice; redder is nearer the top of the list';
   if(DATA.hoods) renderTargets();
   if(selected) openDetail(selected);   // keep the open panel's stat order + calculator in sync with the design
 }
@@ -1256,6 +1257,7 @@ function openDetail(p){
     </div>
   `;
   $('detail').classList.add('open');
+  markSel();
   $('detail').scrollTop=0;   // always show the new neighbourhood from the top
   wireDL($('detailBody'));
   const sl=findLayer(p.code);
@@ -1414,43 +1416,86 @@ function topHoodProps(){
 function applyDesign(){ refresh(); }   // filters changed: redraw the list and map; an open neighbourhood stays as it is
 
 function unrostered(p){return Math.round((p.pop||0)*(p.enrol_rate_pct!=null?(100-p.enrol_rate_pct)/100:0));}
-// What the list can be ranked by: each is one fact pattern from the data.
+// What the list can be ranked by. Every entry is one measured or counted fact from the
+// data; there is no blended score here. asc = fewer is "better" (competition, cost).
 const fmtInt=v=>Math.round(v).toLocaleString();
-const RANKS=[
- {k:'fit',   lab:'Best overall fit for this practice',        cap:'practice fit (0–100)',      val:p=>optScore(p)},
- {k:'unros', lab:'Most residents with no family doctor',      cap:'with no family doctor',     val:p=>unrostered(p), fmt:fmtInt},
- {k:'unrosp',lab:'Highest share with no family doctor',       cap:'of residents not enrolled', val:p=>p.enrol_rate_pct==null?null:100-p.enrol_rate_pct, fmt:v=>v.toFixed(1)+'%'},
- {k:'orph',  lab:'Most patients on a doctor aged 65+',        cap:'on a doctor aged 65+',      val:p=>p.est_orphaned_patients, fmt:fmtInt},
- {k:'orphp', lab:'Highest share of patients on a doctor 65+', cap:'of enrolled patients',      val:p=>p.pct_on_65plus_doc, fmt:v=>(+v).toFixed(1)+'%'},
- {k:'ed',    lab:'Highest emergency-room use',                cap:'ER visits per 1,000',       val:p=>p.ed_rate},
- {k:'grow',  lab:'Most new residents on the way',             cap:'incoming residents',        val:p=>p.future_residents, fmt:fmtInt},
- {k:'fp',    lab:'Fewest family practices nearby',            cap:'family practices in 5 km',  val:p=>p.fp_within_5km, asc:true},
- {k:'award', lab:'Best odds of team funding',                 cap:'award-fit (0–100)',         val:p=>awardFit(p)},
- {k:'women', lab:'Strongest women’s-health opportunity',      cap:'women’s-health score',      val:p=>p.women_health_score==null?null:Math.round(p.women_health_score)}
+const fmtPct=v=>(+v).toFixed(1)+'%';
+const FACTS={
+ unros:  {lab:'Most residents with no family doctor',      cap:'with no family doctor',        chip:'no family doctor',        mk:'residents_without_family_doctor', val:p=>unrostered(p), fmt:fmtInt},
+ unrosp: {lab:'Highest share with no family doctor',       cap:'of residents not enrolled',    chip:'not enrolled',            mk:'percent_residents_not_enrolled', val:p=>p.enrol_rate_pct==null?null:100-p.enrol_rate_pct, fmt:fmtPct},
+ ed:     {lab:'Highest emergency-room use',                cap:'ER visits per 1,000',          chip:'ER visits / 1k',          mk:'emergency_visits_per_1000_residents', val:p=>p.ed_rate},
+ orph:   {lab:'Most patients on a doctor aged 65+',        cap:'on a doctor aged 65+',         chip:'on a 65+ doctor',         mk:'patients_on_doctor_aged_65_plus', val:p=>p.est_orphaned_patients, fmt:fmtInt},
+ orphp:  {lab:'Highest share of patients on a doctor 65+', cap:'of enrolled patients',         chip:'of patients on a 65+ doctor', mk:'percent_enrolled_patients_on_doctor_aged_65_plus', val:p=>p.pct_on_65plus_doc, fmt:fmtPct},
+ retire: {lab:'Most practices set to retire (estimate)',   cap:'practices set to retire (est.)',chip:'practices set to retire',mk:'practices_set_to_retire_estimate', val:p=>p.est_retiring_practices},
+ fp:     {lab:'Fewest family practices nearby',            cap:'family practices in 5 km',     chip:'practices in 5 km',       mk:'family_practices_within_5km', val:p=>p.fp_within_5km, asc:true},
+ walk:   {lab:'Fewest walk-in clinics nearby',             cap:'walk-in clinics in 3 km',      chip:'walk-ins in 3 km',        mk:'walk_in_clinics_within_3km', val:p=>p.walkins_3km, asc:true},
+ team:   {lab:'Fewest funded teams nearby',                cap:'funded teams in 2 km',         chip:'funded teams in 2 km',    mk:'funded_teams_within_2km', val:p=>p.team_near, asc:true},
+ hosp:   {lab:'Fewest hospitals nearby',                   cap:'hospitals in 3 km',            chip:'hospitals in 3 km',       mk:'hospitals_within_3km', val:p=>p.hospitals_3km, asc:true},
+ grow:   {lab:'Most new residents on the way',             cap:'incoming residents',           chip:'incoming residents',      mk:'future_residents_from_building_permits', val:p=>p.future_residents, fmt:fmtInt},
+ homes:  {lab:'Most new homes being built',                cap:'new homes in permits',         chip:'new homes',               mk:'new_homes_in_building_permits', val:p=>p.new_dwellings, fmt:fmtInt},
+ pop:    {lab:'Most residents',                            cap:'residents',                    chip:'residents',               mk:'residents', val:p=>p.pop, fmt:fmtInt},
+ repro:  {lab:'Most residents aged 15–49',                 cap:'residents aged 15–49',         chip:'aged 15–49',              mk:'residents_aged_15_to_49', val:p=>p.repro_pop, fmt:fmtInt},
+ wclin:  {lab:'Fewest women’s-health clinics nearby',      cap:'women’s clinics in 2.5 km',    chip:'women’s clinics in 2.5 km',mk:'womens_health_clinics_within_2_5km', val:p=>p.women_supply_near, asc:true},
+ kids:   {lab:'Most children aged 0–4',                    cap:'children aged 0–4',            chip:'children 0–4',            mk:'children_aged_0_to_4', val:p=>p.children_0_4, fmt:fmtInt},
+ senior: {lab:'Highest share of seniors (65+)',            cap:'of residents are 65+',         chip:'seniors',                 mk:'percent_seniors_65_plus', val:p=>p.senior_pct, fmt:fmtPct},
+ ltc:    {lab:'Most long-term-care homes nearby',          cap:'LTC homes in 2 km',            chip:'LTC homes in 2 km',       mk:'long_term_care_homes_within_2km', val:p=>p.ltc_near},
+ newc:   {lab:'Highest share of newcomers',                cap:'of residents are newcomers',   chip:'newcomers',               mk:'percent_newcomers', val:p=>p.newcomer_pct, fmt:fmtPct},
+ lowinc: {lab:'Highest share on low income',               cap:'of residents on low income',   chip:'low income',              mk:'percent_low_income', val:p=>p.lowincome_pct, fmt:fmtPct},
+ young:  {lab:'Highest share aged 20–39',                  cap:'of residents aged 20–39',      chip:'aged 20–39',              mk:'percent_aged_20_to_39', val:p=>p.youth_share, fmt:fmtPct},
+ physio: {lab:'Fewest physio / sports clinics nearby',     cap:'physio clinics in 2.5 km',     chip:'physio clinics in 2.5 km',mk:'physio_sports_clinics_within_2_5km', val:p=>p.sports_supply_near, asc:true},
+ cap:    {lab:'Highest capitation per patient',            cap:'capitation $ per patient / yr',chip:'capitation / patient',    mk:'capitation_dollars_per_patient_per_year', val:p=>p.avg_capitation, fmt:v=>'$'+fmtInt(v)},
+ lease:  {lab:'Lowest lease cost',                         cap:'lease $ per sq ft / yr (est.)',chip:'lease / sq ft',           mk:'lease_dollars_per_square_foot_per_year', val:p=>p.lease_sqft, fmt:v=>'$'+fmtInt(v), asc:true}
+};
+Object.keys(FACTS).forEach(k=>FACTS[k].k=k);
+// The category dropdown: which group of facts to look at. The first fact is the default ranking.
+const CATS=[
+ {k:'demand',   lab:'Patients without a doctor', facts:['unros','unrosp','ed']},
+ {k:'retire',   lab:'Retiring doctors',          facts:['orph','orphp','retire']},
+ {k:'comp',     lab:'Competition',               facts:['fp','walk','team','hosp']},
+ {k:'growth',   lab:'Growth',                    facts:['grow','homes','pop']},
+ {k:'women',    lab:'Women’s health',            facts:['repro','wclin']},
+ {k:'kids',     lab:'Children & families',       facts:['kids']},
+ {k:'seniors',  lab:'Seniors & complex care',    facts:['senior','ltc']},
+ {k:'newcomers',lab:'Newcomers',                 facts:['newc','lowinc']},
+ {k:'sports',   lab:'Active / sports',           facts:['young','physio']},
+ {k:'money',    lab:'The money',                 facts:['cap','lease']}
 ];
-let rankSel='fit';
+let catSel='demand', rankSel='unros';
+const curCat=()=>CATS.find(c=>c.k===catSel)||CATS[0];
+const curFact=()=>FACTS[rankSel]||FACTS.unros;
+const factText=(F,v)=>v==null?'—':(F.fmt?F.fmt(v):String(v));
+function paintRankSel(){
+  $('rankSel').innerHTML=curCat().facts.map(k=>`<option value="${k}"${rankSel===k?' selected':''}>${FACTS[k].lab}</option>`).join('');
+}
+// Where each neighbourhood stands on the chosen fact among all 158, 0–100 in list order
+// (100 = top of the list). Used only to colour the map.
+const FACTPCT={};
+function factPct(p){
+  const F=curFact();
+  if(!FACTPCT[F.k]){ const a=DATA.hoods.features.map(f=>({c:f.properties.code,v:F.val(f.properties)})).filter(x=>x.v!=null).sort((x,y)=>F.asc?y.v-x.v:x.v-y.v);
+    const m={}; a.forEach((x,i)=>{ let j=i; while(j>0 && a[j-1].v===x.v) j--; m[x.c]=a.length>1?100*j/(a.length-1):50; }); FACTPCT[F.k]=m; }
+  const v=FACTPCT[F.k][p.code]; return v==null?null:v;
+}
 function rankedHoods(){
-  const R=RANKS.find(r=>r.k===rankSel)||RANKS[0];
-  const rows=DATA.hoods.features.map(f=>f.properties).filter(visible).map(p=>({p,fit:optScore(p),v:R.val(p)}));
+  const R=curFact();
+  const rows=DATA.hoods.features.map(f=>f.properties).filter(visible).map(p=>({p,v:R.val(p)}));
   rows.sort((a,b)=>{ const an=a.v==null, bn=b.v==null; if(an||bn) return an-bn;
-    return (R.asc?a.v-b.v:b.v-a.v) || b.fit-a.fit || unrostered(b.p)-unrostered(a.p); });
+    return (R.asc?a.v-b.v:b.v-a.v) || unrostered(b.p)-unrostered(a.p) || a.p.name.localeCompare(b.p.name); });
   return {R,rows};
 }
+function markSel(){ document.querySelectorAll('#targets li[data-code]').forEach(li=>li.classList.toggle('tgsel',!!(selected&&$('detail').classList.contains('open')&&li.dataset.code===selected.code))); }
 function renderTargets(){
   const {R,rows}=rankedHoods();
   $('tgCount').textContent=rows.length+' neighbourhood'+(rows.length===1?'':'s');
-  const row=({p,fit,v},i)=>{
-    const chips=[];
-    if(R.k!=='unros') chips.push(`<span class="tgchip">${fmtInt(unrostered(p))} no family doctor</span>`);
-    if(R.k!=='orph' && p.est_orphaned_patients) chips.push(`<span class="tgchip">${fmtInt(p.est_orphaned_patients)} on a 65+ doctor</span>`);
-    if(R.k!=='ed' && p.ed_rate!=null) chips.push(`<span class="tgchip cool">${p.ed_rate}/1k ER</span>`);
-    if(R.k!=='fp' && p.fp_within_5km!=null) chips.push(`<span class="tgchip cool">${p.fp_within_5km} practices in 5 km</span>`);
-    const sel=selected&&p.code===selected.code;
+  const others=curCat().facts.filter(k=>k!==R.k).concat(['unros','orph','fp']).filter((k,i,a)=>k!==R.k&&a.indexOf(k)===i).slice(0,3);
+  const row=({p,v},i)=>{
+    const chips=others.map(k=>{const F=FACTS[k], x=F.val(p); return x==null?'':`<span class="tgchip ${F.asc?'cool':''}">${factText(F,x)} ${F.chip}</span>`;});
+    const sel=selected&&$('detail').classList.contains('open')&&p.code===selected.code;
     return `<li data-code="${p.code}" class="tg2 ${sel?'tgsel':''}">
       <span class="tgrank">${i+1}</span>
       <div class="tgmain"><span class="tgname">${p.name}</span>
-        <div class="tgsub">${p.subregion||''}${R.k!=='fit'?` · fit ${fit}`:''}</div></div>
-      <div class="tgbig"><b class="num">${v==null?'—':(R.fmt?R.fmt(v):v)}</b><span>${R.cap}</span></div>
+        <div class="tgsub">${p.subregion||''}</div></div>
+      <div class="tgbig"><b class="num">${factText(R,v)}</b><span>${R.cap}</span></div>
       <div class="tgchips">${chips.join('')}</div></li>`;};
   const html=rows.map(row);
   const more=html.length>10?`<li class="tgmore"><details><summary>Show ranks 11–${html.length}</summary><ul class="targetlist tgmoreul">${html.slice(10).join('')}</ul></details></li>`:'';
@@ -1482,7 +1527,7 @@ async function init(){
     {maxZoom:16}).addTo(map);
   hoodLayer=L.geoJSON(hoods,{style:styleHood,onEachFeature:(f,l)=>{
     const p=f.properties;
-    l.bindTooltip(()=>`<b>${p.name}</b><br>fit ${optScore(p)} · ${fmtK(unrostered(p))} un-rostered`,{sticky:true});
+    l.bindTooltip(()=>{const F=curFact(); return `<b>${p.name}</b><br>${factText(F,F.val(p))} ${F.cap}`;},{sticky:true});
     l.on('click',()=>{ hoodPick(); openDetail(p); });
     l.on('mouseover',()=>l.setStyle({weight:2.4}));
     l.on('mouseout',()=>hoodLayer.resetStyle(l));
@@ -1550,6 +1595,7 @@ function dragLegend(){
 $('detailX').onclick=()=>{
   $('detail').classList.remove('open');
   railFold=null;   // the left panel comes back; the next picked neighbourhood folds it again
+  setTimeout(markSel,0);
   selected=null;
   if(nameLabel){map.removeLayer(nameLabel);nameLabel=null;}
   if(hoodLayer) hoodLayer.setStyle(styleHood);
@@ -1842,7 +1888,7 @@ How to answer. The person wants to leave with what they need without opening any
 // word-for-word the same for a whole conversation, which the service requires).
 function chatScreenNote(){
   const mod=MODELS.find(m=>m.v===modelSel), p=chatSelHood();
-  return "[On screen now. Practice design: "+chatFocusLabel(whoActive()).replace(/_/g," ")+". Entry model: "+(mod&&mod.v?mod.t:"any")+". Sub-region filter: "+(regionSel||"all")+". Left list ranked by: "+((RANKS.find(r=>r.k===rankSel)||RANKS[0]).lab)+". Neighbourhood open: "+(p?p.name:"none")+".]";
+  return "[On screen now. Practice design: "+chatFocusLabel(whoActive()).replace(/_/g," ")+". Entry model: "+(mod&&mod.v?mod.t:"any")+". Sub-region filter: "+(regionSel||"all")+". Left list ranked by: "+curFact().lab+". Neighbourhood open: "+(p?p.name:"none")+".]";
 }
 let chatSysMemo=null;
 function chatSystemFor(conv){
@@ -2388,16 +2434,15 @@ const chatCell=v=>(v==null||v==="")?"—":(""+v).replace(/\|/g,"/").replace(/\s+
 function chatMdTable(head, rows){
   return "| "+head.join(" | ")+" |\n|"+head.map(()=>"---").join("|")+"|\n"+rows.map(r=>"| "+r.map(chatCell).join(" | ")+" |").join("\n");
 }
-// The whole ranked list for the design chosen on the site (by practice fit; the left panel can rank by other facts).
+// The whole ranked list for the design chosen on the site (in the order the left panel ranks them).
 function chatMdRanking(){
-  const who=whoActive(), mod=MODELS.find(m=>m.v===modelSel), entry=modelSel?CHAT_ENTRY_NAME[modelSel]:null;
-  const input={focus:who.map(k=>CHAT_FOCUS_NAME[k])}; if(entry) input.entry_model=entry; if(regionSel) input.sub_region=regionSel;
-  const {rows,ctx}=chatSorted(input), top=rows.slice(0,25);
-  const md=rows.length+" neighbourhood"+(rows.length===1?"":"s")+" match your design (focus: "+chatFocusLabel(who).replace(/_/g," ")+"; entry model: "+(mod&&mod.v?mod.t:"any")+"; sub-region: "+(regionSel||"all")+"), ranked by practice fit."+
+  const mod=MODELS.find(m=>m.v===modelSel), entry=modelSel?CHAT_ENTRY_NAME[modelSel]:null, {R,rows:rk}=rankedHoods();
+  const input={focus:whoActive().map(k=>CHAT_FOCUS_NAME[k]), sort_by:R.mk, order:R.asc?"lowest_first":"highest_first"}; if(entry) input.entry_model=entry; if(regionSel) input.sub_region=regionSel;
+  const rows=rk.map(x=>x.p), top=rows.slice(0,25), cols=curCat().facts.concat(['unros','orph','fp']).filter((k,i,a)=>a.indexOf(k)===i).slice(0,5);
+  const md=rows.length+" neighbourhood"+(rows.length===1?"":"s")+" match your choices (entry model: "+(mod&&mod.v?mod.t:"any")+"; sub-region: "+(regionSel||"all")+"), ranked by: "+R.lab.toLowerCase()+"."+
     (rows.length>top.length?" The top "+top.length+" are below; the file holds all "+rows.length+" with every statistic.":" The file holds every statistic.")+"\n\n"+
-    chatMdTable(["#","Neighbourhood","Fit","Net gap","No family doctor","On a doctor 65+","ER visits / 1,000"],
-      top.map((p,k)=>[k+1,chatSeen(p).name,chatFit(p,ctx.who),gapFmt(gapVal(p)),chatN(unrostered(p)),chatN(p.est_orphaned_patients),p.ed_rate]))+
-    "\n\nFit is a percentile rank among the 158 neighbourhoods. Net gap is demand minus supply and churn; above 0 means demand outweighs supply.";
+    chatMdTable(["#","Neighbourhood","Sub-region"].concat(cols.map(k=>FACTS[k].cap.charAt(0).toUpperCase()+FACTS[k].cap.slice(1))),
+      top.map((p,k)=>[k+1,chatSeen(p).name,p.subregion].concat(cols.map(c=>factText(FACTS[c],FACTS[c].val(p))))));
   const name="neighbourhood-ranking.csv";
   return {md, files:rows.length?[{name, rows:rows.length, tool:"make_neighbourhoods_file", input:Object.assign({file_name:"neighbourhood-ranking"},input)}]:[]};
 }
@@ -2429,15 +2474,15 @@ function chatMdAbout(){
     "- **Growth**: new residents expected from building permits.\n"+
     "- **Funding odds**: how well the area fits the way the province scores team funding.\n"+
     "- **The money**: an editable cash-flow estimate per doctor under each billing model.\n\n"+
-    "It rolls these into one **practice fit** score from 0 to 100, which is a rank among the "+n+" neighbourhoods for the practice you describe.\n\n"+
+    "The list and the map show these as plain facts you can rank by, with no blended score. A neighbourhood’s own panel also gives a summary rank among the "+n+" neighbourhoods.\n\n"+
     "What it is not: it does not name doctors or say when anyone will retire, clinic counts from the public map can miss clinics, and the cash-flow figures are planning assumptions. Treat it as a way to shortlist neighbourhoods, then check locally.\n\n"+
     "This chat answers from the same data. Ask in plain English, for example “Where are the most residents without a family doctor in Scarborough?”"};
 }
 function chatMdHowTo(){
   return {files:[], md:"**How to use Market Explorer**\n\n"+
-    "1. **Narrow it down (left panel).** Pick a sub-region, who you want to serve, and how you would start: any way, a retiring practice, your own fee-for-service clinic, or a new capitation practice. The map dims every neighbourhood that does not match.\n"+
-    "2. **Rank by a fact.** Use *Rank by* to order the list by what matters to you: best overall fit, most residents with no family doctor, most patients on a doctor aged 65+, emergency-room use, new residents on the way, fewest practices nearby, or odds of team funding. The number on the right of each row is that fact.\n"+
-    "3. **Read the map.** Colour is practice fit: red is stronger, yellow weaker. The dots are government-approved capitation sites, hospitals and women’s-health clinics; switch them on and off in the legend.\n"+
+    "1. **Narrow it down (left panel).** Pick a sub-region and how you would start: any way, a retiring practice, your own fee-for-service clinic, or a new capitation practice. The map dims every neighbourhood that does not match.\\n"+
+    "2. **Choose what to look at.** *Show me* picks a group of facts (patients without a doctor, retiring doctors, competition, growth, women’s health and so on) and *Rank by* orders the list by one of them. The big number on each row is that fact; the small tags are related facts.\\n"+
+    "3. **Read the map.** Colour follows the fact you ranked by: redder is nearer the top of the list. The dots are government-approved capitation sites, hospitals and women’s-health clinics; switch them on and off in the legend.\\n"+
     "4. **Open a neighbourhood.** Click one in the list or on the map. Its panel shows the gap you would fill, the watch-outs, the team-funding fit, every statistic against the city norm, and a cash-flow calculator you can edit.\n"+
     "5. **Ask here.** Type a question, or use the shortcuts that appear above the box when a neighbourhood is open. Answers come only from this site’s data, tables can be downloaded, and names in an answer open that neighbourhood.\n\n"+
     "Tip: “See the full ranking in the chat” under the list gives every matching neighbourhood as a table with a spreadsheet."};
