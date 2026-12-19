@@ -849,9 +849,9 @@ function paintHoods(){
   const F=mapFocus(); if(!F.any) return;
   const feats=[]; hoodLayer.eachLayer(l=>{ if(F.has(l.feature.properties)) feats.push(l.feature); });
   if(!feats.length) return;
-  const w=F.hood?4:2;
+  const w=F.hood?2.2:1.3;
   selHalo=L.layerGroup([
-    L.geoJSON(feats,{interactive:false,style:{fill:false,color:'#04121c',weight:w+4,opacity:.85,lineJoin:'round'}}),
+    L.geoJSON(feats,{interactive:false,style:{fill:false,color:'#04121c',weight:w+2,opacity:.7,lineJoin:'round'}}),
     L.geoJSON(feats,{interactive:false,style:{fill:false,color:'#ffffff',weight:w,opacity:1,lineJoin:'round'}})
   ]).addTo(map);
 }
@@ -859,19 +859,13 @@ function styleHood(f){
   const p=f.properties, vis=visible(p), fp=factPct(p), s=fp==null?0:fp;
   const sel = selected && p.code===selected.code;
   const FO=mapFocus(), dim=FO.any&&!FO.has(p), lit=FO.any&&!dim;
-  if(vis && FO.any) return {
-    fillColor: fp==null?'#5b6b7b':rampColor(s), fill:true,
-    fillOpacity: lit?0.86:0.2,                 // the picked area keeps its colour at full strength; the rest fades back
-    color: dim?'rgba(130,200,240,.22)':'rgba(255,255,255,.55)',
-    weight: dim?0.5:1, opacity: 1
-  };
   return {
     fillColor: fp==null?'#5b6b7b':rampColor(s),   // colour = where it stands on the fact chosen in Rank by
-    fillOpacity: vis?0.66:0.04,            // semi-transparent so roads/water show through
+    fillOpacity: vis?(lit?0.8:0.66):0.04,   // the picked area is a touch stronger; the rest is unchanged            // semi-transparent so roads/water show through
     fill: true,
-    color: sel?'#9af0ff':(vis?(s>=70?'rgba(120,232,255,.85)':'rgba(130,200,240,.45)'):'rgba(130,200,240,.18)'),   // cyan schematic outlines; selected = bright glow ring
-    weight: sel?3.2:(vis?(s>=70?1.6:0.7):0.4),
-    opacity: sel?1:(vis?0.9:0.2)
+    color: lit?'rgba(255,255,255,.5)':(vis?(s>=70?'rgba(120,232,255,.85)':'rgba(130,200,240,.45)'):'rgba(130,200,240,.18)'),   // cyan schematic outlines; selected = bright glow ring
+    weight: lit?1:(vis?(s>=70?1.6:0.7):0.4),
+    opacity: lit?1:(vis?0.9:0.2)
   };
 }
 let nameLabel=null;
